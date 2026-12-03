@@ -1,0 +1,39 @@
+.window {
+  display: flex;
+  flex-direction: column;
+  height: 100%;
+}
+
+.bar {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 4px 6px 4px 12px;
+  background: var(--bg);
+  border-bottom: 1px solid var(--border);
+}
+
+.names {
+  display: flex;
+  flex: 1;
+  align-items: baseline;
+  gap: 8px;
+  min-width: 0;
+  overflow: hidden;
+  white-space: nowrap;
+}
+
+.name {
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.folder {
+  font-size: 11px;
+  color: var(--text-muted);
+}
+
+.tab {
+  flex-shrink: 0;
+  font-weight: 600;
+}

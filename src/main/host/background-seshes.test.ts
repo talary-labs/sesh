@@ -1,0 +1,139 @@
+import path from 'node:path'
+import { describe, expect, it } from 'vitest'
+import { NO_BACKGROUND_WORK, type OpenSesh } from '../../shared/sesh'
+import { appLaunch, appRequest, hostSeshesFrame, seshMemory } from './background-seshes'
+
+describe('hostSeshesFrame', () => {
+  it('describes each open sesh with its shown activity and events file', () => {
+    const open: OpenSesh[] = [
+      {
+        sesh: {
+          id: 's1',
+          folder: '/work/api',
+          conversationId: 'c1',
+          pastConversationIds: [],
+          createdAt: '',
+          lastActiveAt: '',
+          open: true,
+          colour: 2,
+          muted: true,
+        },
+        status: { state: 'running' },
+        activity: 'question',
+        background: NO_BACKGROUND_WORK,
+        terminals: [],
+        markdown: [],
+        shownTabId: 's1',
+      },
+      {
+        sesh: {
+          id: 's2',
+          folder: '/work/b',
+          title: 'Ended one',
+          conversationId: 'c2',
+          pastConversationIds: [],
+          createdAt: '',
+          lastActiveAt: '',
+          open: true,
+        },
+        status: { state: 'ended', exitCode: 0, unexpected: false },
+        activity: 'done',
+        background: NO_BACKGROUND_WORK,
+        terminals: [],
+        markdown: [],
+        shownTabId: 's2',
+      },
+    ]
+    const launch = { file: 'sesh', args: [], cwd: '/', env: {} }
+    const frame = hostSeshesFrame({
+      open,
+      seshesDir: '/data',
+      quiet: true,
+      keepAwake: false,
+      claudeHome: '/c',
+      launch,
+      updateWaiting: true,
+    })
+    expect(frame.seshes).toEqual([
+      {
+        id: 's1',
+        title: 'api',
+        folder: '/work/api',
+        colour: 2,
+        conversationId: 'c1',
+        eventsFile: path.join('/data', 's1', 'conversation-events.jsonl'),
+        muted: true,
+        activity: 'question',
+      },
+      expect.objectContaining({ id: 's2', title: 'Ended one', activity: 'idle', muted: false }),
+    ])
+    expect(frame).toMatchObject({ quiet: true, updateWaiting: true, claudeHome: '/c' })
+  })
+
+  it('keeps a sesh awake by its own choice, and every sesh by the setting', () => {
+    const sesh = (id: string, keepAwake?: boolean): OpenSesh => ({
+      sesh: {
+        id,
+        folder: '/w',
+        conversationId: 'c1',
+        pastConversationIds: [],
+        createdAt: '',
+        lastActiveAt: '',
+        open: true,
+        ...(keepAwake !== undefined ? { keepAwake } : {}),
+      },
+      status: { state: 'running' },
+      activity: 'working',
+      background: NO_BACKGROUND_WORK,
+      terminals: [],
+      markdown: [],
+      shownTabId: id,
+    })
+    const frame = (keepAwake: boolean) =>
+      hostSeshesFrame({
+        open: [sesh('s1', true), sesh('s2', false), sesh('s3')],
+        seshesDir: '/data',
+        quiet: false,
+        keepAwake,
+        claudeHome: '/c',
+        launch: { file: 'sesh', args: [], cwd: '/', env: {} },
+        updateWaiting: false,
+      }).seshes.map((s) => s.keepAwake ?? false)
+    expect(frame(false)).toEqual([true, false, false])
+    expect(frame(true)).toEqual([true, true, true])
+  })
+})
+
+describe('appRequest and appLaunch', () => {
+  it('reads a sesh to show and a host restart from the command line', () => {
+    expect(appRequest(['sesh', '.', '--show-sesh=s-1'])).toEqual({ showSesh: 's-1', restartHost: false })
+    expect(appRequest(['sesh', '--restart-host', '.'])).toEqual({ restartHost: true })
+    // A switch where an id should be, or anything that is not an id, is not taken.
+    expect(appRequest(['sesh', '--show-sesh=--restart-host'])).toEqual({ restartHost: false })
+    expect(appRequest(['sesh', '--show-sesh=../x'])).toEqual({ restartHost: false })
+    expect(appRequest(['sesh', '--show-sesh', 's1'])).toEqual({ restartHost: false })
+  })
+
+  it('starts the app again without one-off requests or debugging switches', () => {
+    const launch = appLaunch(
+      'electron.exe',
+      [
+        'electron.exe',
+        '--inspect=0',
+        '--remote-debugging-port=0',
+        'out/main/index.js',
+        '--show-sesh=s1',
+        '--restart-host',
+      ],
+      '/repo',
+      { A: '1', B: undefined },
+    )
+    expect(launch).toEqual({ file: 'electron.exe', args: ['out/main/index.js'], cwd: '/repo', env: { A: '1' } })
+  })
+})
+
+describe('seshMemory', () => {
+  it('adds up the terminals of each sesh', () => {
+    expect(seshMemory({ s1: 10, 's1/t1': 5, s2: 7 })).toEqual({ s1: 15, s2: 7 })
+  })
+})

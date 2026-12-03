@@ -1,0 +1,144 @@
+import { readdirSync, readFileSync, writeFileSync } from 'node:fs'
+import path from 'node:path'
+import { describe, expect, it, vi } from 'vitest'
+import type { Sesh } from '../../shared/sesh'
+import { useTempDir } from '../test/temp-dir'
+import { SeshStore } from './sesh-store'
+
+const tempDir = useTempDir()
+
+const sesh: Sesh = {
+  id: 's1',
+  folder: '/work/support',
+  conversationId: 'c1',
+  pastConversationIds: [],
+  createdAt: '2026-11-08T10:00:00.000Z',
+  lastActiveAt: '2026-11-08T10:00:00.000Z',
+  open: true,
+}
+
+function store(report = vi.fn()): SeshStore {
+  return new SeshStore(tempDir(), report)
+}
+
+const seshFile = (): string => path.join(tempDir(), 'seshes.json')
+
+describe('SeshStore', () => {
+  it('keeps seshes for next time', () => {
+    store().add(sesh)
+    expect(store().get('s1')).toEqual(sesh)
+  })
+
+  it('updates a sesh and saves it', () => {
+    const seshes = store()
+    seshes.add(sesh)
+    seshes.update('s1', (s) => ({ ...s, title: 'Ticket 4821 refund', open: false }))
+    expect(store().get('s1')).toEqual({ ...sesh, title: 'Ticket 4821 refund', open: false })
+  })
+
+  it('updates every sesh at once', () => {
+    const seshes = store()
+    seshes.add(sesh)
+    seshes.add({ ...sesh, id: 's2' })
+    seshes.updateAll((s) => ({ ...s, open: false }))
+    expect(
+      store()
+        .all()
+        .map((s) => s.open),
+    ).toEqual([false, false])
+  })
+
+  it('keeps a colour, and loads a version 1 file written before it', () => {
+    writeFileSync(seshFile(), JSON.stringify({ version: 1, seshes: [sesh] }))
+    const seshes = store()
+    expect(seshes.get('s1')).toEqual(sesh)
+    seshes.update('s1', (s) => ({ ...s, colour: 3 }))
+    expect(store().get('s1')).toMatchObject({ colour: 3 })
+  })
+
+  it('loads a record that still says whether its web windows panel was hidden, and drops that field', () => {
+    for (const webPanelHidden of [true, 'yes']) {
+      writeFileSync(seshFile(), JSON.stringify({ version: 1, seshes: [{ ...sesh, webPanelHidden }] }))
+      expect(store().get('s1')).toEqual(sesh)
+    }
+  })
+
+  it('keeps whether the user gave the title, and loads a record written before that', () => {
+    writeFileSync(seshFile(), JSON.stringify({ version: 1, seshes: [{ ...sesh, title: 'Old title' }] }))
+    const seshes = store()
+    expect(seshes.get('s1')?.titleGiven).toBeUndefined()
+    seshes.update('s1', (s) => ({ ...s, title: 'Release notes', titleGiven: true }))
+    expect(store().get('s1')).toMatchObject({ title: 'Release notes', titleGiven: true })
+  })
+
+  it('keeps when a sesh was reopened, and leaves out a record whose time is not text', () => {
+    const report = vi.fn()
+    writeFileSync(
+      seshFile(),
+      JSON.stringify({
+        version: 1,
+        seshes: [
+          { ...sesh, openedAt: '2026-11-16T10:00:00.000Z' },
+          { ...sesh, id: 's2', openedAt: 5 },
+        ],
+      }),
+    )
+    expect(store(report).all()).toEqual([{ ...sesh, openedAt: '2026-11-16T10:00:00.000Z' }])
+  })
+
+  it('leaves out a record with a broken colour', () => {
+    const report = vi.fn()
+    writeFileSync(
+      seshFile(),
+      JSON.stringify({
+        version: 1,
+        seshes: [
+          { ...sesh, colour: -1 },
+          { ...sesh, id: 's2', colour: 'red' },
+        ],
+      }),
+    )
+    expect(store(report).all()).toEqual([])
+    expect(report).toHaveBeenCalledOnce()
+  })
+
+  it('ignores updates to unknown seshes', () => {
+    expect(store().update('nope', (s) => s)).toBeUndefined()
+  })
+
+  it('writes atomically, leaving no temp file behind', () => {
+    store().add(sesh)
+    expect(readdirSync(tempDir())).toEqual(['seshes.json'])
+  })
+
+  it('sets an unreadable file aside, starts empty and says so', () => {
+    writeFileSync(seshFile(), 'garbage')
+    const report = vi.fn()
+    expect(store(report).all()).toEqual([])
+    expect(readdirSync(tempDir()).some((name) => name.startsWith('seshes.json.unreadable-'))).toBe(true)
+    expect(report).toHaveBeenCalledOnce()
+  })
+
+  it('keeps the readable seshes when one record is broken, with a copy of the file as it was', () => {
+    const broken = { ...sesh, id: 's2', pastConversationIds: 'c0' }
+    writeFileSync(seshFile(), JSON.stringify({ version: 1, seshes: [sesh, broken] }))
+    const report = vi.fn()
+    expect(store(report).all()).toEqual([sesh])
+    expect(report).toHaveBeenCalledWith(expect.stringContaining('1 saved sesh could not be read'))
+    const copy = readdirSync(tempDir()).find((name) => name.startsWith('seshes.json.unreadable-'))
+    expect(copy && JSON.parse(readFileSync(path.join(tempDir(), copy), 'utf8'))).toMatchObject({
+      seshes: [sesh, broken],
+    })
+  })
+
+  it('never overwrites seshes saved by a newer sesh', () => {
+    const newer = JSON.stringify({ version: 2, seshes: [{ id: 'future' }] })
+    writeFileSync(seshFile(), newer)
+    const report = vi.fn()
+    const seshes = store(report)
+    expect(seshes.all()).toEqual([])
+    expect(report).toHaveBeenCalledWith(expect.stringContaining('newer version of sesh'))
+    seshes.add(sesh)
+    expect(readFileSync(seshFile(), 'utf8')).toBe(newer)
+  })
+})

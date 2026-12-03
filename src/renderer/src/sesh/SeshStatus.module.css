@@ -1,0 +1,14 @@
+.running {
+  flex-shrink: 0;
+  color: var(--running);
+}
+
+.ended {
+  flex-shrink: 0;
+  color: var(--ended);
+}
+
+.unexpected {
+  flex-shrink: 0;
+  color: var(--warning);
+}

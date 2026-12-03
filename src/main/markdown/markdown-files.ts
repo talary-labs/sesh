@@ -1,0 +1,110 @@
+import { EventEmitter } from 'node:events'
+import { readFile, stat } from 'node:fs/promises'
+import path from 'node:path'
+import { MARKDOWN_MAX_BYTES, type MarkdownContent } from '../../shared/markdown'
+import type { OpenSesh } from '../../shared/sesh'
+import { WatchWithFallback, type WatchTiming } from '../persistence/watch'
+
+const DEFAULT_TIMING: WatchTiming = { debounceMs: 150, pollMs: 2000 }
+const BYTE_ORDER_MARK = new RegExp(`^${String.fromCharCode(0xfeff)}`)
+
+interface Followed {
+  path: string
+  watch: WatchWithFallback
+  content?: MarkdownContent
+  /** The file's size and time of change when last read, so a check that finds them the same reads nothing. */
+  stamp?: string
+  /** Counts reads, so an older read that ends late is dropped. */
+  reads: number
+}
+
+/**
+ * Follows the files of every open Markdown tab and emits 'changed' with a tab's content whenever what it shows
+ * changes: new text, or the file going missing, growing too large or becoming unreadable.
+ */
+export class MarkdownFiles extends EventEmitter<{ changed: [tabId: string, content: MarkdownContent] }> {
+  private readonly followed = new Map<string, Followed>()
+
+  constructor(
+    private readonly timing: WatchTiming = DEFAULT_TIMING,
+    private readonly maxBytes = MARKDOWN_MAX_BYTES,
+  ) {
+    super()
+  }
+
+  /** Follows the Markdown tabs of the open seshes and stops following tabs that closed. */
+  update(open: OpenSesh[]): void {
+    const tabs = new Map(open.flatMap(({ markdown }) => markdown.map((tab) => [tab.id, tab.path] as const)))
+    for (const [tabId, entry] of this.followed) {
+      if (tabs.get(tabId) === entry.path) continue
+      entry.watch.stop()
+      this.followed.delete(tabId)
+    }
+    for (const [tabId, filePath] of tabs) if (!this.followed.has(tabId)) this.follow(tabId, filePath)
+  }
+
+  /** What the tab shows now; undefined when it is not an open Markdown tab. */
+  async read(tabId: string): Promise<MarkdownContent | undefined> {
+    const entry = this.followed.get(tabId)
+    if (!entry) return undefined
+    return entry.content ?? (await this.refresh(tabId, entry))
+  }
+
+  stop(): void {
+    for (const { watch } of this.followed.values()) watch.stop()
+    this.followed.clear()
+  }
+
+  private follow(tabId: string, filePath: string): void {
+    // The folder, not the file: saving often writes a new file and renames it over the old one.
+    const entry: Followed = {
+      path: filePath,
+      watch: new WatchWithFallback(path.dirname(filePath), this.timing),
+      reads: 0,
+    }
+    this.followed.set(tabId, entry)
+    entry.watch.start(() => void this.refresh(tabId, entry, { onlyWhenChanged: true }))
+    void this.refresh(tabId, entry)
+  }
+
+  /** Reads the file again and emits its content when it differs from what the tab shows. */
+  private async refresh(
+    tabId: string,
+    entry: Followed,
+    { onlyWhenChanged = false } = {},
+  ): Promise<MarkdownContent | undefined> {
+    const read = ++entry.reads
+    const found = await readMarkdown(entry.path, this.maxBytes, onlyWhenChanged ? entry.stamp : undefined)
+    if (this.followed.get(tabId) !== entry || read !== entry.reads) return entry.content
+    if (found === 'unchanged') return entry.content
+    entry.stamp = found.stamp
+    if (entry.content && JSON.stringify(entry.content) === JSON.stringify(found.content)) return entry.content
+    entry.content = found.content
+    this.emit('changed', tabId, found.content)
+    return found.content
+  }
+}
+
+/**
+ * Reads a Markdown file into what its tab shows, with a stamp of its size and time of change. 'unchanged' when the
+ * stamp equals `lastStamp`.
+ */
+export async function readMarkdown(
+  filePath: string,
+  maxBytes: number,
+  lastStamp?: string,
+): Promise<{ content: MarkdownContent; stamp?: string } | 'unchanged'> {
+  try {
+    const info = await stat(filePath)
+    if (!info.isFile()) return { content: { state: 'missing', path: filePath } }
+    const stamp = `${info.size}:${info.mtimeMs}`
+    if (stamp === lastStamp) return 'unchanged'
+    if (info.size > maxBytes) return { content: { state: 'too-large', path: filePath, bytes: info.size }, stamp }
+    const text = (await readFile(filePath, 'utf8')).replace(BYTE_ORDER_MARK, '')
+    return { content: { state: 'shown', path: filePath, text, stamp }, stamp }
+  } catch (error) {
+    const code = (error as NodeJS.ErrnoException).code
+    if (code === 'ENOENT' || code === 'ENOTDIR') return { content: { state: 'missing', path: filePath } }
+    return { content: { state: 'unreadable', path: filePath, message: (error as Error).message } }
+  }
+}

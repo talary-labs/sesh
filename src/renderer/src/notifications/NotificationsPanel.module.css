@@ -1,0 +1,145 @@
+.list {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  max-height: min(60vh, 560px);
+  margin: 0;
+  padding: 0;
+  overflow-y: auto;
+  list-style: none;
+}
+
+.row {
+  display: flex;
+  align-items: flex-start;
+  gap: 4px;
+  border-radius: var(--radius);
+}
+
+.row:hover {
+  background: var(--bg-hover);
+}
+
+.go {
+  display: flex;
+  flex: 1;
+  align-items: flex-start;
+  gap: 8px;
+  min-width: 0;
+  padding: 6px 8px 6px 0;
+  border: none;
+  border-radius: var(--radius);
+  background: none;
+  color: inherit;
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+
+.go:focus-visible {
+  outline: 2px solid var(--accent);
+}
+
+.row > button:last-child {
+  margin-top: 6px;
+}
+
+/* The sesh's colour, as on its Active entry. */
+.colour {
+  flex-shrink: 0;
+  align-self: stretch;
+  width: 4px;
+  border-radius: 2px;
+  background: var(--sesh-colour);
+}
+
+.go > svg {
+  flex-shrink: 0;
+  margin-top: 2px;
+}
+
+.text {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  gap: 2px;
+}
+
+.heading {
+  display: flex;
+  align-items: baseline;
+  gap: 8px;
+  min-width: 0;
+}
+
+.title,
+.folder {
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+
+.title {
+  min-width: 0;
+}
+
+.row[data-read='false'] .title {
+  font-weight: 700;
+}
+
+.what,
+.time,
+.folder {
+  flex-shrink: 0;
+  color: var(--text-muted);
+  font-size: 12px;
+}
+
+.time {
+  margin-left: auto;
+}
+
+.folder {
+  font-size: 11px;
+}
+
+/* Plain text, at most four lines. */
+.preview {
+  display: -webkit-box;
+  overflow: hidden;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 4;
+  overflow-wrap: anywhere;
+  white-space: pre-wrap;
+}
+
+.row[data-done='true'] .text {
+  opacity: 0.6;
+}
+
+.done {
+  color: var(--running);
+}
+
+.question {
+  color: var(--warning);
+}
+
+.problem {
+  color: var(--danger);
+}
+
+.empty {
+  color: var(--text-muted);
+}
+
+.quiet {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  cursor: pointer;
+}
+
+.spacer {
+  flex: 1;
+}

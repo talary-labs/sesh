@@ -1,0 +1,147 @@
+.sidebar {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  flex-shrink: 0;
+  min-width: 0;
+  height: 100%;
+  background: var(--bg-raised);
+  border-right: 1px solid var(--border);
+}
+
+.toolbar {
+  position: sticky;
+  top: 0;
+  z-index: 1;
+  background: var(--bg-raised);
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  padding: 8px;
+  border-bottom: 1px solid var(--border);
+}
+
+.searchBox {
+  position: relative;
+  display: flex;
+  align-items: center;
+}
+
+.searchIcon {
+  position: absolute;
+  left: 8px;
+  color: var(--text-muted);
+  pointer-events: none;
+}
+
+.search {
+  width: 100%;
+  padding: 6px 28px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  background: var(--bg);
+  color: var(--text);
+  font: inherit;
+}
+
+.search:focus {
+  outline: 2px solid var(--accent);
+  outline-offset: -1px;
+}
+
+.search::-webkit-search-cancel-button {
+  display: none;
+}
+
+.clearSearch {
+  position: absolute;
+  right: 2px;
+  padding: 3px;
+}
+
+.groups {
+  padding: 4px 0 12px;
+}
+
+.empty {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 8px;
+  padding: 24px 16px;
+  color: var(--text-muted);
+  text-align: center;
+  line-height: 1.5;
+}
+
+.empty p {
+  margin: 0;
+}
+
+.hiddenEmpty {
+  margin: 0;
+  padding: 8px 12px;
+  color: var(--text-muted);
+  line-height: 1.5;
+}
+
+.emptyTitle {
+  color: var(--text);
+  font-weight: 600;
+}
+
+.resizeHandle {
+  position: absolute;
+  top: 0;
+  right: -3px;
+  bottom: 0;
+  width: 6px;
+  cursor: col-resize;
+  z-index: 1;
+}
+
+.resizeHandle:hover,
+.resizeHandle:focus-visible {
+  background: var(--accent);
+  outline: none;
+}
+
+/* The list collapsed to a strip, with one button written down the strip, as the web windows panel did. */
+.collapsedList {
+  display: flex;
+  flex-shrink: 0;
+  align-items: flex-start;
+  height: 100%;
+  padding: 6px;
+  border-right: 1px solid var(--border);
+  background: var(--bg-raised);
+}
+
+.expandButton {
+  writing-mode: vertical-rl;
+  padding: 10px 4px;
+}
+
+/* A panel the search leaves empty says so on one line. */
+.noMatch {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  margin: 0;
+  padding: 4px 6px 4px 12px;
+  color: var(--text-muted);
+  font-size: 12px;
+}
+
+.noMatchText {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+
+.noMatchClear {
+  flex-shrink: 0;
+  padding: 1px 6px;
+}

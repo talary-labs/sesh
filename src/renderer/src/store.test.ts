@@ -1,0 +1,120 @@
+import { beforeEach, describe, expect, it } from 'vitest'
+import { NO_BACKGROUND_WORK, type OpenSesh } from '../../shared/sesh'
+import { useAppStore } from './store'
+
+function open(id: string): OpenSesh {
+  return {
+    sesh: {
+      id,
+      folder: `/work/${id}`,
+      conversationId: `c-${id}`,
+      pastConversationIds: [],
+      createdAt: '',
+      lastActiveAt: '',
+      open: true,
+    },
+    status: { state: 'running' },
+    terminals: [],
+    markdown: [],
+    shownTabId: id,
+    activity: 'idle',
+    background: NO_BACKGROUND_WORK,
+  }
+}
+
+const shown = (): string | null => useAppStore.getState().shownSeshId
+
+describe('app store', () => {
+  beforeEach(() => useAppStore.setState({ seshes: [], shownSeshId: null, notices: [] }))
+
+  it('keeps the web windows the main process reports, leaving the shown sesh alone', () => {
+    useAppStore.getState().setSeshes([open('a')])
+    const windows = [
+      { id: 'w1', seshId: 'a', address: 'https://notion.so/', browser: 'edge' as const, title: 'Notion', openedAt: 0 },
+    ]
+    useAppStore.getState().setWebWindows(windows)
+    expect(useAppStore.getState().webWindows).toEqual(windows)
+    expect(shown()).toBe('a')
+  })
+
+  it('shows the first sesh when nothing was shown', () => {
+    useAppStore.getState().setSeshes([open('a'), open('b')])
+    expect(shown()).toBe('a')
+  })
+
+  it('moves to the next and previous sesh, wrapping around', () => {
+    const store = useAppStore.getState()
+    store.setSeshes([open('a'), open('b'), open('c')])
+    store.showNeighbour(1)
+    expect(shown()).toBe('b')
+    store.showNeighbour(-1)
+    store.showNeighbour(-1)
+    expect(shown()).toBe('c')
+  })
+
+  it('steps through the seshes in the order the Active section draws, held or not', () => {
+    const store = useAppStore.getState()
+    const started = (id: string, createdAt: string): OpenSesh => ({
+      ...open(id),
+      sesh: { ...open(id).sesh, createdAt },
+    })
+    store.setSeshes([started('a', '2026-11-08T09:00:00Z'), started('b', '2026-11-08T10:00:00Z')])
+    store.show('b')
+    store.showNeighbour(1)
+    expect(shown()).toBe('a')
+    store.holdActiveOrder('pointer', true)
+    // a's agent writes, which would put a first; held, b stays first and next from a wraps to b.
+    store.setListEntries([
+      {
+        kind: 'sesh',
+        seshId: 'a',
+        conversationIds: [],
+        folder: '/work/a',
+        lastActiveAt: '2026-11-08T11:00:00Z',
+        state: 'running',
+      },
+    ])
+    expect(useAppStore.getState().heldActiveOrder).toEqual(['b', 'a'])
+    store.showNeighbour(1)
+    expect(shown()).toBe('b')
+    // The keyboard comes in while the pointer is still there, then the pointer leaves: still held.
+    store.holdActiveOrder('focus', true)
+    store.holdActiveOrder('pointer', false)
+    expect(useAppStore.getState().heldActiveOrder).toEqual(['b', 'a'])
+    store.holdActiveOrder('focus', false)
+    expect(useAppStore.getState().heldActiveOrder).toBeNull()
+    store.showNeighbour(1)
+    expect(shown()).toBe('a')
+  })
+
+  it('keeps showing a sesh that started before the main process listed it', () => {
+    const store = useAppStore.getState()
+    store.setSeshes([open('a')])
+    store.show('new')
+    store.setSeshes([open('a')])
+    expect(shown()).toBe('new')
+    store.setSeshes([open('a'), open('new')])
+    expect(shown()).toBe('new')
+  })
+
+  it('keeps notices in order, without repeats, until dismissed', () => {
+    const store = useAppStore.getState()
+    store.addNotices(['one', 'two'])
+    store.addNotices(['two', 'three'])
+    expect(useAppStore.getState().notices).toEqual(['one', 'two', 'three'])
+    store.dismissNotice()
+    expect(useAppStore.getState().notices).toEqual(['two', 'three'])
+  })
+
+  it('shows the sesh that takes the place of a closed one', () => {
+    const store = useAppStore.getState()
+    store.setSeshes([open('a'), open('b'), open('c')])
+    store.show('b')
+    store.setSeshes([open('a'), open('c')])
+    expect(shown()).toBe('c')
+    store.setSeshes([open('a')])
+    expect(shown()).toBe('a')
+    store.setSeshes([])
+    expect(shown()).toBeNull()
+  })
+})

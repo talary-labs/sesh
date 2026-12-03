@@ -1,0 +1,39 @@
+<!-- Windows Sandbox for the end-to-end tests. A template: scripts/e2e-sandbox.ps1 fills in {{REPO}} and {{RESULTS}}. -->
+<Configuration>
+  <MemoryInMB>{{MEMORY}}</MemoryInMB>
+  <vGPU>Default</vGPU>
+  <Networking>Enable</Networking>
+  <ClipboardRedirection>Disable</ClipboardRedirection>
+  <AudioInput>Disable</AudioInput>
+  <VideoInput>Disable</VideoInput>
+  <MappedFolders>
+    <MappedFolder>
+      <HostFolder>{{REPO}}</HostFolder>
+      <SandboxFolder>C:\host\sesh</SandboxFolder>
+      <ReadOnly>true</ReadOnly>
+    </MappedFolder>
+    <MappedFolder>
+      <HostFolder>{{RESULTS}}</HostFolder>
+      <SandboxFolder>C:\host\results</SandboxFolder>
+      <ReadOnly>false</ReadOnly>
+    </MappedFolder>
+    <MappedFolder>
+      <HostFolder>C:\Program Files\nodejs</HostFolder>
+      <SandboxFolder>C:\Program Files\nodejs</SandboxFolder>
+      <ReadOnly>true</ReadOnly>
+    </MappedFolder>
+    <MappedFolder>
+      <HostFolder>C:\Program Files\Git</HostFolder>
+      <SandboxFolder>C:\Program Files\Git</SandboxFolder>
+      <ReadOnly>true</ReadOnly>
+    </MappedFolder>
+    <MappedFolder>
+      <HostFolder>C:\Program Files\PowerShell\7</HostFolder>
+      <SandboxFolder>C:\Program Files\PowerShell\7</SandboxFolder>
+      <ReadOnly>true</ReadOnly>
+    </MappedFolder>
+  </MappedFolders>
+  <LogonCommand>
+    <Command>powershell.exe -NoProfile -ExecutionPolicy Bypass -File C:\host\sesh\e2e\sandbox\run.ps1</Command>
+  </LogonCommand>
+</Configuration>

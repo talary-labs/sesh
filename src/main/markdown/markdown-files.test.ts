@@ -1,0 +1,138 @@
+import { mkdirSync, renameSync, rmSync, writeFileSync } from 'node:fs'
+import path from 'node:path'
+import { afterEach, describe, expect, it, vi } from 'vitest'
+import { NO_BACKGROUND_WORK, type OpenSesh } from '../../shared/sesh'
+import { markdownTabId } from '../../shared/tabs'
+import { useTempDir } from '../test/temp-dir'
+import { MarkdownFiles, readMarkdown } from './markdown-files'
+
+const tempDir = useTempDir()
+const services: MarkdownFiles[] = []
+afterEach(() => {
+  for (const service of services.splice(0)) service.stop()
+})
+
+function filesService(maxBytes = 1000): MarkdownFiles {
+  const service = new MarkdownFiles({ debounceMs: 20, pollMs: 200 }, maxBytes)
+  services.push(service)
+  return service
+}
+
+function openWith(...paths: string[]): OpenSesh[] {
+  const sesh = {
+    id: 's',
+    folder: '/',
+    conversationId: 'c',
+    pastConversationIds: [],
+    createdAt: '',
+    lastActiveAt: '',
+    open: true,
+  }
+  return [
+    {
+      sesh,
+      status: { state: 'running' },
+      terminals: [],
+      markdown: paths.map((filePath, index) => ({
+        id: markdownTabId('s', index + 1),
+        number: index + 1,
+        path: filePath,
+        name: path.basename(filePath),
+        openedAt: 0,
+      })),
+      shownTabId: 's',
+      activity: 'idle',
+      background: NO_BACKGROUND_WORK,
+    },
+  ]
+}
+
+describe('readMarkdown', () => {
+  it('reads the text without a byte order mark', async () => {
+    const file = path.join(tempDir(), 'plan.md')
+    writeFileSync(file, '﻿# Plan')
+    expect(await readMarkdown(file, 1000)).toMatchObject({ content: { state: 'shown', path: file, text: '# Plan' } })
+  })
+
+  it('says when the file is missing, too large or the same as before', async () => {
+    const dir = tempDir()
+    const file = path.join(dir, 'plan.md')
+    expect(await readMarkdown(file, 1000)).toEqual({ content: { state: 'missing', path: file } })
+    writeFileSync(file, 'x'.repeat(20))
+    const read = await readMarkdown(file, 10)
+    expect(read).toMatchObject({ content: { state: 'too-large', bytes: 20 } })
+    expect(await readMarkdown(file, 10, read === 'unchanged' ? '' : read.stamp)).toBe('unchanged')
+    expect(await readMarkdown(dir, 10)).toEqual({ content: { state: 'missing', path: dir } })
+  })
+})
+
+describe('MarkdownFiles', () => {
+  it('reads an open tab and follows changes to its file', async () => {
+    const file = path.join(tempDir(), 'plan.md')
+    writeFileSync(file, '# One')
+    const service = filesService()
+    const changed = vi.fn()
+    service.on('changed', changed)
+    service.update(openWith(file))
+    expect(await service.read('s/m1')).toMatchObject({ state: 'shown', path: file, text: '# One' })
+    writeFileSync(file, '# Two')
+    await vi.waitFor(() =>
+      expect(changed).toHaveBeenLastCalledWith('s/m1', expect.objectContaining({ state: 'shown', text: '# Two' })),
+    )
+  })
+
+  it('follows a file saved by renaming a new one over it', async () => {
+    const dir = tempDir()
+    const file = path.join(dir, 'plan.md')
+    writeFileSync(file, 'old')
+    const service = filesService()
+    const changed = vi.fn()
+    service.on('changed', changed)
+    service.update(openWith(file))
+    await service.read('s/m1')
+    writeFileSync(path.join(dir, 'plan.md.tmp'), 'new')
+    renameSync(path.join(dir, 'plan.md.tmp'), file)
+    await vi.waitFor(() => expect(changed).toHaveBeenLastCalledWith('s/m1', expect.objectContaining({ text: 'new' })))
+  })
+
+  it('says the file is missing when deleted, and shows it again when it comes back', async () => {
+    const dir = path.join(tempDir(), 'notes')
+    mkdirSync(dir)
+    const file = path.join(dir, 'notes.md')
+    writeFileSync(file, 'first')
+    const service = filesService()
+    const changed = vi.fn()
+    service.on('changed', changed)
+    service.update(openWith(file))
+    await service.read('s/m1')
+    rmSync(dir, { recursive: true })
+    await vi.waitFor(() => expect(changed).toHaveBeenLastCalledWith('s/m1', { state: 'missing', path: file }))
+    mkdirSync(dir)
+    writeFileSync(file, 'back')
+    await vi.waitFor(() => expect(changed).toHaveBeenLastCalledWith('s/m1', expect.objectContaining({ text: 'back' })))
+  })
+
+  it('stops following a tab that closed', async () => {
+    const file = path.join(tempDir(), 'plan.md')
+    writeFileSync(file, 'x')
+    const service = filesService()
+    service.update(openWith(file))
+    expect(await service.read('s/m1')).toBeDefined()
+    service.update(openWith())
+    expect(await service.read('s/m1')).toBeUndefined()
+  })
+
+  it('sends nothing when only another file in the folder changes', async () => {
+    const dir = tempDir()
+    const file = path.join(dir, 'plan.md')
+    writeFileSync(file, 'same')
+    const service = filesService()
+    service.update(openWith(file))
+    await service.read('s/m1')
+    const changed = vi.fn()
+    service.on('changed', changed)
+    writeFileSync(path.join(dir, 'other.md'), 'other')
+    await new Promise((resolve) => setTimeout(resolve, 500))
+    expect(changed).not.toHaveBeenCalled()
+  })
+})

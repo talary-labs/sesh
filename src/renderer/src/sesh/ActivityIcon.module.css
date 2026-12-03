@@ -1,0 +1,108 @@
+.working {
+  flex-shrink: 0;
+  color: var(--accent);
+  animation: spin 1.2s linear infinite;
+}
+
+.question {
+  flex-shrink: 0;
+  color: var(--warning);
+}
+
+.done {
+  flex-shrink: 0;
+  color: var(--running);
+}
+
+@keyframes spin {
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .working {
+    animation: none;
+  }
+}
+
+/* Calmer than working: muted and slow, as the agent itself is free. */
+.background {
+  flex-shrink: 0;
+  color: var(--text-muted);
+  animation: spin 4s linear infinite;
+}
+
+.backgroundMark {
+  display: inline-flex;
+  flex-shrink: 0;
+  align-items: center;
+  gap: 1px;
+  color: var(--text-muted);
+}
+
+.count {
+  font-size: 10px;
+  line-height: 1;
+  font-variant-numeric: tabular-nums;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .background {
+    animation: none;
+  }
+}
+
+.backgroundList {
+  position: fixed;
+  z-index: 30;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  width: max-content;
+  max-width: 320px;
+  padding: 6px 8px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  background: var(--bg-raised);
+  box-shadow: 0 6px 20px rgb(0 0 0 / 40%);
+  color: var(--text);
+  font-size: 12px;
+}
+
+.backgroundList[hidden] {
+  display: none;
+}
+
+.backgroundRow {
+  display: flex;
+  align-items: baseline;
+  gap: 6px;
+  min-width: 0;
+}
+
+.dot {
+  flex-shrink: 0;
+  color: var(--text-muted);
+}
+
+.name {
+  flex-shrink: 0;
+  font-weight: 600;
+}
+
+.description {
+  overflow: hidden;
+  min-width: 0;
+  color: var(--text-muted);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.time {
+  flex-shrink: 0;
+  margin-left: auto;
+  padding-left: 8px;
+  color: var(--text-muted);
+  font-variant-numeric: tabular-nums;
+}

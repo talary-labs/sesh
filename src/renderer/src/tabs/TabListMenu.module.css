@@ -1,0 +1,132 @@
+.root {
+  display: flex;
+  flex-shrink: 0;
+  align-items: stretch;
+  border-right: 1px solid var(--border);
+}
+
+.shrinks {
+  flex-shrink: 1;
+}
+
+.toggle {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  width: 100%;
+  min-width: 0;
+  max-width: 180px;
+  height: 100%;
+  padding: 0 8px 0 10px;
+  border: none;
+  background: transparent;
+  color: var(--text-muted);
+  font: inherit;
+  white-space: nowrap;
+  cursor: pointer;
+}
+
+.toggle:hover,
+.toggle[aria-expanded='true'] {
+  background: var(--bg-hover);
+  color: var(--text);
+}
+
+.toggle:focus-visible {
+  outline: 1px solid var(--accent);
+  outline-offset: -2px;
+}
+
+.label {
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.count {
+  flex-shrink: 0;
+}
+
+.arrow {
+  flex-shrink: 0;
+}
+
+/* Fixed, so the tab bar, which clips what does not fit, does not clip the menu. */
+.popup {
+  position: fixed;
+  outline: none;
+  z-index: 10;
+  display: flex;
+  flex-direction: column;
+  width: max-content;
+  min-width: 240px;
+  max-height: 70vh;
+  overflow-y: auto;
+  padding: 4px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  background: var(--bg-raised);
+  box-shadow: 0 6px 20px rgb(0 0 0 / 40%);
+}
+
+.search {
+  margin: 2px 2px 6px;
+  padding: 5px 8px;
+  border: 1px solid var(--border);
+  border-radius: 4px;
+  background: var(--bg);
+  color: var(--text);
+  font: inherit;
+}
+
+.search:focus-visible {
+  outline: 1px solid var(--accent);
+}
+
+.row {
+  display: flex;
+  align-items: center;
+  border-radius: 4px;
+}
+
+.row:hover,
+.row:focus-within {
+  background: var(--bg-hover);
+}
+
+.row[data-shown='true'] {
+  box-shadow: inset 2px 0 0 var(--accent);
+}
+
+.item {
+  display: flex;
+  flex: 1;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+  padding: 6px 10px;
+  border: none;
+  background: transparent;
+  color: var(--text);
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+
+.item:focus-visible {
+  outline: 1px solid var(--accent);
+  outline-offset: -2px;
+}
+
+.itemLabel {
+  flex: 1;
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+
+.note {
+  margin: 0;
+  padding: 6px 10px;
+  color: var(--text-muted);
+  font-size: 12px;
+}

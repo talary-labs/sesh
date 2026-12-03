@@ -1,0 +1,11 @@
+node_modules/
+out/
+dist/
+test-results/
+playwright-report/
+package-lock.json
+openspec/
+.claude/
+docs/
+README.md
+CLAUDE.md

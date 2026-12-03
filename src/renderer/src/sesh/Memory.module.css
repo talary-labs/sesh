@@ -1,0 +1,6 @@
+.large {
+  flex: none;
+  margin-left: auto;
+  font-size: 11px;
+  color: var(--warning);
+}

@@ -1,0 +1,59 @@
+# CLAUDE.md
+
+sesh is a session-first desktop app for agent sessions. Read `README.md` for what it is, and `docs/ideas.md` for every
+idea, its priority and what has been decided.
+
+Continuing on Windows: read `docs/handoff-windows.md`.
+
+## Words
+
+- A **sesh** is a session in sesh: one task, holding its conversation, windows, tools, terminals, folder and title.
+- A **conversation** is the Claude Code session inside a sesh.
+
+## How work is delivered
+
+Features are built one OpenSpec change at a time, from the top of `docs/ideas.md` down.
+
+1. Create a branch from `main` named `change/<change-name>`.
+2. Propose the change (`/opsx:propose`). Follow the `openspec-authoring-guidance` skill and the rules in
+   `openspec/config.yaml`: proposals and specs are technology-free requirements; technology goes in design.md.
+3. The owner reviews the proposal and specs. Do not start implementing until they approve.
+4. Implement (`/opsx:apply`), committing as you go on the branch.
+5. Verify, keeping tasks.md ticked as you go:
+   - Checks: `npm run typecheck`, `npm run lint`, `npx vitest run`, `npm run build`.
+   - A bug and security review of the change's own diff, then a refactor and code-quality pass on it.
+   - The end-to-end tests in Windows Sandbox (`npm run test:e2e:sandbox`). While working, run only the specs for what
+     the change touches (`npm run test:e2e:sandbox -- e2e/<spec>.ts`); run the full suite once, at the end, and it
+     must pass.
+   - Test time: `npm run test:e2e:timings` on that full run compares it with `e2e/timings-baseline.json`, the last
+     full run merged to main, so main never needs a run of its own. Fix new tests over 10 s, clearly slower tests,
+     fixed waits, extra app restarts, end-to-end tests that only repeat a unit test, and copied helpers.
+     Coverage never pays for speed: make a test faster without checking less, move a check to a unit test that covers
+     the same thing, or share a slow set-up. Deleting or skipping a test, or removing checks, needs the owner's yes; the
+     timings report lists every test that no longer runs. A change speeds up only its own tests; slowness elsewhere,
+     or creep in `e2e/timings-history.md`, becomes its own change in `docs/ideas.md`.
+   - The change's scenarios checked by hand (a hand-check task for the owner, listed in `docs/handoff-windows.md`).
+6. Archive the change (`/opsx:archive`) on the branch, so the main specs are updated before the merge. A change is
+   never merged unarchived.
+7. Save the final full run as the new baseline (`npm run test:e2e:timings -- --save-baseline`, which also adds a line
+   to `e2e/timings-history.md`) and commit both, then
+   squash merge into `main` locally (`git merge --squash`), one commit named after the change, then push `main` and
+   delete the branch.
+
+No pull requests. Do not open one.
+
+Throwaway experiments (such as the P0 sign-in test) live on a `spike/<name>` branch, are never merged, and their
+results are written into `docs/ideas.md`.
+
+## UX
+
+The user should be able to find every feature and understand it from the UI itself, without the UI becoming cluttered:
+
+- Buttons have text and an icon where sensible. Icon-only buttons only where space is tight, and then with a tooltip.
+- Every control has a tooltip saying what it does, with its keyboard shortcut if it has one.
+- Short in-context help where it helps: empty states explain what to do, settings explain each option, and a help
+  dialog lists the keyboard shortcuts.
+
+## Writing
+
+Plain, direct English. No em-dashes in any doc or spec.

@@ -1,0 +1,101 @@
+import type { AgentRequest } from '../../shared/agent-requests'
+import { BROWSERS, browserByName, type BrowserId } from '../../shared/browsers'
+import type { AgentOpenChoice } from '../../shared/settings'
+import { notWebAddressMessage, webAddress } from '../../shared/web-address'
+import type { WebWindows } from '../web/web-windows'
+import type { AgentRequests } from './agent-requests'
+import type { OpenAnswer } from './protocol'
+
+export interface AgentPagesOptions {
+  choice(): AgentOpenChoice
+  web: Pick<WebWindows, 'open' | 'showOpen' | 'installedBrowsers'>
+  /** Opens an address in the browser the normal way, outside sesh. */
+  openOutside(address: string): Promise<void>
+  /** Where pages wait for the user with Ask first. */
+  requests: Pick<AgentRequests, 'add'>
+  /** A page was shown, in the sesh or outside it, that no bookmark opened. */
+  shown?(seshId: string, address: string): void
+}
+
+/** Pages the agent and tools in a sesh ask to open, handled as the user's setting says. */
+export class AgentPages {
+  constructor(private readonly options: AgentPagesOptions) {}
+
+  /**
+   * Opens, asks about or hands on a page for a sesh, and says what came of it. `browserName` is the browser the agent
+   * named, used when it is installed; `label` names the page in the request and the answer, such as a bookmark.
+   */
+  async handle(
+    seshId: string,
+    target: string,
+    options: { browserName?: string; label?: string } = {},
+  ): Promise<OpenAnswer> {
+    const { browserName, label } = options
+    const address = webAddress(target)
+    if (!address) return { outcome: 'problem', message: notWebAddressMessage(target) }
+    const named = label ? `${label} (${address})` : address
+    const choice = this.options.choice()
+    if (choice === 'never') {
+      await this.options.openOutside(address)
+      if (!label) this.options.shown?.(seshId, address)
+      const unused = browserName === undefined ? '' : ' The browser you named was not used.'
+      return {
+        outcome: 'opened-outside',
+        message: `Opened ${named} in the browser, outside sesh, as the user's settings say.${unused}`,
+      }
+    }
+    const { browser, note } = resolveNamed(browserName, this.options.web.installedBrowsers())
+    if (this.options.web.showOpen(seshId, address, browser)) {
+      if (!label) this.options.shown?.(seshId, address)
+      return { outcome: 'already-open', message: `${named} is already open${inBrowser(browser)} in this sesh.` }
+    }
+    if (choice === 'ask') {
+      this.options.requests.add(seshId, 'page', address, {
+        ...(browser ? { browser } : {}),
+        ...(label ? { label } : {}),
+      })
+      return {
+        outcome: 'asked',
+        message: `sesh asked the user whether to open ${named}${inBrowser(browser)}. It opens in this sesh if they agree.${note}`,
+      }
+    }
+    const result = await this.options.web.open(seshId, address, browser)
+    if (result.outcome === 'problem') return { outcome: 'problem', message: result.problem.message }
+    if (!label) this.options.shown?.(seshId, result.window.address)
+    const where = browserName === undefined ? '' : `${inBrowser(result.window.browser)},`
+    const opened = label ? `${label} (${result.window.address})` : result.window.address
+    return {
+      outcome: 'opened',
+      message: `Opened ${opened}${where} in a web window of this sesh.${note}`,
+    }
+  }
+
+  /** The user agreed to a page: it opens in its sesh. Resolves to why it did not, or undefined. */
+  async accept(request: AgentRequest): Promise<string | undefined> {
+    const result = await this.options.web.open(request.seshId, request.target, request.browser)
+    if (result.outcome === 'problem') return result.problem.message
+    if (!request.label) this.options.shown?.(request.seshId, result.window.address)
+    return undefined
+  }
+}
+
+/**
+ * The browser a name the agent gave means, when it is installed, and a note for the agent when the name cannot be used
+ * (empty when it can, or when no name was given).
+ */
+export function resolveNamed(
+  browserName: string | undefined,
+  installed: readonly BrowserId[],
+): { browser?: BrowserId; note: string } {
+  if (browserName === undefined) return { note: '' }
+  const named = browserByName(browserName)
+  if (named && installed.includes(named)) return { browser: named, note: '' }
+  const usual = ", so the user's usual browser was used."
+  if (named) return { note: ` ${BROWSERS[named].name} is not installed${usual}` }
+  return { note: ` "${browserName}" is not a browser sesh can open pages in (it can: ${installed.join(', ')})${usual}` }
+}
+
+/** " in Google Chrome" for a browser, or '' for none. */
+export function inBrowser(browser?: BrowserId): string {
+  return browser ? ` in ${BROWSERS[browser].name}` : ''
+}

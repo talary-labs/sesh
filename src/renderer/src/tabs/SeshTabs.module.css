@@ -1,0 +1,105 @@
+/* The tabs never scroll: they shrink to their smallest width, and what still does not fit goes into the more menu. */
+.bar {
+  display: flex;
+  flex-shrink: 0;
+  align-items: stretch;
+  height: 30px;
+  background: var(--bg);
+  border-bottom: 1px solid var(--border);
+}
+
+.tabs {
+  display: flex;
+  flex: 1;
+  min-width: 0;
+  align-items: stretch;
+  /* Clip, not hidden: focusing a tab must never scroll the bar. */
+  overflow: clip;
+}
+
+/* Holds the open menu of a chip or the more button, outside the tab list; the menu itself is placed on screen. */
+.menuHost {
+  display: contents;
+}
+
+.tab {
+  display: flex;
+  flex: 0 1 auto;
+  align-items: center;
+  border-right: 1px solid var(--border);
+  color: var(--text-muted);
+}
+
+.tab:hover {
+  background: var(--bg-hover);
+}
+
+/* The shown tab takes the terminal's background, so it reads as joined to it. */
+.shown {
+  background: var(--bg-terminal);
+  box-shadow: inset 0 2px 0 var(--accent);
+  color: var(--text);
+}
+
+.shown:hover {
+  background: var(--bg-terminal);
+}
+
+.tabButton {
+  display: flex;
+  align-items: center;
+  flex: 1 1 auto;
+  gap: 6px;
+  min-width: 0;
+  height: 100%;
+  overflow: hidden;
+  padding: 0 6px 0 10px;
+  border: none;
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  white-space: nowrap;
+  cursor: pointer;
+}
+
+.tabButton:focus-visible {
+  outline: 1px solid var(--accent);
+  outline-offset: -2px;
+}
+
+.icon {
+  flex-shrink: 0;
+}
+
+.label {
+  min-width: 0;
+  max-width: 220px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.mark {
+  flex-shrink: 0;
+  color: var(--accent);
+}
+
+.tab[data-tab-kind='web'] .mark {
+  color: var(--text-muted);
+}
+
+.small {
+  flex-shrink: 0;
+  margin-right: 2px;
+  padding: 2px;
+  border-color: transparent;
+  background: transparent;
+  color: var(--text-muted);
+}
+
+.small:last-child {
+  margin-right: 4px;
+}
+
+.small:hover:not(:disabled) {
+  color: var(--text);
+}

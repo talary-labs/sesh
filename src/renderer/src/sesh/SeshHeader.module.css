@@ -1,0 +1,94 @@
+.header {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  height: 40px;
+  padding: 0 8px 0 0;
+  background: var(--bg);
+  border-bottom: 1px solid var(--border);
+}
+
+.sesh {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+  max-width: 50%;
+  height: 100%;
+}
+
+/* The sesh's colour, shared with its Active entry and the tags of its web windows. */
+.colour {
+  flex-shrink: 0;
+  align-self: stretch;
+  width: 4px;
+  margin-right: 4px;
+  background: var(--sesh-colour, transparent);
+}
+
+.names {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  line-height: 1.2;
+}
+
+.name,
+.folder {
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+
+.name {
+  font-weight: 600;
+}
+
+.folder {
+  color: var(--text-muted);
+  font-size: 11px;
+}
+
+.floatingMark {
+  flex-shrink: 0;
+  color: var(--accent);
+}
+
+.app {
+  display: flex;
+  flex-shrink: 0;
+  align-items: center;
+  gap: 4px;
+  margin-left: auto;
+  padding-left: 8px;
+}
+
+/* The divider between the shown sesh's buttons and the app's. */
+button + .app {
+  border-left: 1px solid var(--border);
+}
+
+.app button {
+  padding: 4px 10px;
+}
+
+.muted {
+  color: var(--text-muted);
+}
+
+.notifications {
+  position: relative;
+}
+
+/* How many notifications are unread, on the Notifications button. */
+.badge {
+  min-width: 18px;
+  padding: 0 5px;
+  border-radius: 9px;
+  background: var(--accent);
+  color: var(--accent-text);
+  font-size: 11px;
+  font-weight: 700;
+  line-height: 18px;
+  text-align: center;
+}

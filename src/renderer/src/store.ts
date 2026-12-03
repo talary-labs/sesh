@@ -1,0 +1,218 @@
+import type { AgentRequest } from '../../shared/agent-requests'
+import type { BookmarkSuggestion } from '../../shared/bookmarks/suggestions'
+import type { Bookmark, BookmarkDraft, BookmarkRef } from '../../shared/bookmarks/types'
+import { create } from 'zustand'
+import type { SeshNotification } from '../../shared/notifications'
+import type { Pin } from '../../shared/pins'
+import type { OpenSesh, LaunchProblem } from '../../shared/sesh'
+import type { ListEntry, ListLayout } from '../../shared/sesh-list'
+import { DEFAULT_BROWSER, effectiveBrowser, type BrowserId } from '../../shared/browsers'
+import type { Settings } from '../../shared/settings'
+import type { CloseQuestion } from '../../shared/ipc'
+import type { WebWindow } from '../../shared/web'
+import { activeOrder, type ListFilter } from './list/list-view'
+import { wrapIndex } from './key-input'
+
+/** The dialog on screen, if any. One at a time. */
+export type OpenDialog =
+  | { kind: 'settings' }
+  | { kind: 'help' }
+  /** The notification history. */
+  | { kind: 'notifications' }
+  /** `action` says what could not be done: starting a new sesh, or opening an entry of the list. */
+  | { kind: 'problem'; problem: LaunchProblem; action: 'start' | 'open' }
+  /** The conversation of a list entry runs outside sesh; asks before opening it anyway. */
+  | { kind: 'confirm-in-use'; entry: ListEntry }
+  /** Closing a sesh while its conversation runs or a command may run in its terminals. */
+  | { kind: 'confirm-close'; seshId: string; conversationRunning: boolean; busyTerminals: number }
+  /** Closing sesh while seshes run: keep them running or stop them. */
+  | { kind: 'close-sesh'; question: CloseQuestion }
+  /** A newer sesh host waits until the busy one is restarted. */
+  | { kind: 'update-waiting' }
+  /** Closing a terminal tab while a command may run in it. */
+  | { kind: 'confirm-close-terminal'; tabId: string; label: string }
+  /** A pin's folder cannot be found; offers to unpin it. */
+  | { kind: 'missing-pin'; folder: string }
+  /** The search box over a sesh's bookmarks; with `start`, it opens straight on that bookmark's blanks. */
+  | { kind: 'bookmark-search'; seshId: string; start?: BookmarkRef }
+  /** The Bookmarks window, to add, change, pin and delete bookmarks. */
+  | { kind: 'bookmarks' }
+  /** Adding or changing one bookmark; `seshFolder` is the shown sesh's folder, offered as a folder for it. */
+  | { kind: 'bookmark-form'; draft: BookmarkDraft; seshFolder?: string; back?: 'bookmarks' }
+
+/** How long something in the list stays pointed out. */
+const HIGHLIGHT_MS = 4000
+
+/**
+ * Something in the session list pointed out to the user for a moment, with a short message, such as a pin they tried
+ * to pin again.
+ */
+export interface ListHighlight {
+  /** What is pointed out: for a pin, its folder key (see `folderKey`). */
+  key: string
+  message: string
+}
+
+export interface AppState {
+  /** The open seshes in the Active section's order, as last reported by the main process. */
+  seshes: OpenSesh[]
+  /** The sesh this window shows. */
+  shownSeshId: string | null
+  /** The tabs (see `src/shared/tabs.ts`) that float in a window of their own. */
+  floatingTabIds: string[]
+  settings: Settings | null
+  dialog: OpenDialog | null
+  /** Messages from the main process not yet dismissed, oldest first. */
+  notices: string[]
+  /** Every entry of the session list, as last reported by the main process. */
+  listEntries: ListEntry[]
+  listLayout: ListLayout | null
+  /** The list's search text. Updates from the main process leave them alone. */
+  listFilter: ListFilter
+  /** The pinned folders in the user's order, as last reported by the main process. */
+  pins: Pin[]
+  listHighlight: ListHighlight | null
+  /** Every web window a sesh owns, as last reported by the main process. */
+  webWindows: WebWindow[]
+  /** Pages the agent or tools in seshes asked to open, waiting for the user. */
+  agentRequests: AgentRequest[]
+  /** The owner's own bookmarks, as last reported by the main process. */
+  bookmarks: Bookmark[]
+  /** Offers to save pages opened again and again as a bookmark, at most one per sesh. */
+  bookmarkSuggestions: BookmarkSuggestion[]
+  /** The notification history, newest first, as last reported by the main process. */
+  notifications: SeshNotification[]
+  /** The browsers installed, Edge first; null until the main process has said. */
+  installedBrowsers: BrowserId[] | null
+  /** The memory of each running sesh's terminals and the programs they started, in bytes, by sesh id. */
+  memory: Record<string, number>
+  setMemory: (memory: Record<string, number>) => void
+  setSeshes: (seshes: OpenSesh[]) => void
+  setFloatingTabIds: (tabIds: string[]) => void
+  show: (seshId: string) => void
+  /** Shows the sesh after or before the shown one, in the order the Active section draws. */
+  showNeighbour: (step: 1 | -1) => void
+  /** The Active section's order while it holds still, or null when it follows activity. */
+  heldActiveOrder: string[] | null
+  /** What holds the Active order: the pointer over its entries, the keyboard in them, or both. */
+  activeHolds: { pointer: boolean; focus: boolean }
+  /** Starts or ends one reason to hold the Active order; it holds as it is while any reason remains. */
+  holdActiveOrder: (reason: 'pointer' | 'focus', on: boolean) => void
+  setSettings: (settings: Settings) => void
+  setInstalledBrowsers: (browsers: BrowserId[]) => void
+  openDialog: (dialog: OpenDialog) => void
+  closeDialog: () => void
+  addNotices: (messages: string[]) => void
+  dismissNotice: () => void
+  setListEntries: (entries: ListEntry[]) => void
+  setListLayout: (layout: ListLayout) => void
+  setListFilter: (change: Partial<ListFilter>) => void
+  setPins: (pins: Pin[]) => void
+  /** Points something out in the list for a few seconds. */
+  highlightInList: (highlight: ListHighlight) => void
+  clearListHighlight: () => void
+  setWebWindows: (windows: WebWindow[]) => void
+  setAgentRequests: (requests: AgentRequest[]) => void
+  setBookmarks: (bookmarks: Bookmark[]) => void
+  setBookmarkSuggestions: (suggestions: BookmarkSuggestion[]) => void
+  setNotifications: (notifications: SeshNotification[]) => void
+}
+
+let highlightTimer: ReturnType<typeof setTimeout> | undefined
+
+export const useAppStore = create<AppState>()((set) => ({
+  seshes: [],
+  shownSeshId: null,
+  floatingTabIds: [],
+  settings: null,
+  dialog: null,
+  notices: [],
+  listEntries: [],
+  listLayout: null,
+  listFilter: { query: '' },
+  pins: [],
+  listHighlight: null,
+  webWindows: [],
+  agentRequests: [],
+  bookmarks: [],
+  bookmarkSuggestions: [],
+  notifications: [],
+  installedBrowsers: null,
+  memory: {},
+  setMemory: (memory) => set({ memory }),
+  setSeshes: (seshes) => set((state) => ({ seshes, shownSeshId: shownAfterChange(state, seshes) })),
+  setFloatingTabIds: (floatingTabIds) => set({ floatingTabIds }),
+  show: (seshId) => set({ shownSeshId: seshId }),
+  showNeighbour: (step) =>
+    set((state) => {
+      const grouped = state.settings?.groupActiveByFolder ?? false
+      const order = activeOrder(state.seshes, state.listEntries, grouped, state.heldActiveOrder)
+      const count = order.length
+      if (count === 0) return {}
+      const index = state.shownSeshId === null ? -1 : order.indexOf(state.shownSeshId)
+      const next = order[wrapIndex(index, step, count)]
+      return next ? { shownSeshId: next } : {}
+    }),
+  heldActiveOrder: null,
+  activeHolds: { pointer: false, focus: false },
+  holdActiveOrder: (reason, on) =>
+    set((state) => {
+      const activeHolds = { ...state.activeHolds, [reason]: on }
+      const holding = activeHolds.pointer || activeHolds.focus
+      const grouped = state.settings?.groupActiveByFolder ?? false
+      const heldActiveOrder = !holding
+        ? null
+        : (state.heldActiveOrder ?? activeOrder(state.seshes, state.listEntries, grouped, null))
+      return { activeHolds, heldActiveOrder }
+    }),
+  setSettings: (settings) => set({ settings }),
+  openDialog: (dialog) => set({ dialog }),
+  closeDialog: () => set({ dialog: null }),
+  addNotices: (messages) =>
+    set((state) => ({ notices: [...state.notices, ...messages.filter((m) => !state.notices.includes(m))] })),
+  dismissNotice: () => set((state) => ({ notices: state.notices.slice(1) })),
+  setListEntries: (listEntries) => set({ listEntries }),
+  setListLayout: (listLayout) => set({ listLayout }),
+  setListFilter: (change) => set((state) => ({ listFilter: { ...state.listFilter, ...change } })),
+  setPins: (pins) => set({ pins }),
+  highlightInList: (listHighlight) => {
+    clearTimeout(highlightTimer)
+    set({ listHighlight })
+    highlightTimer = setTimeout(() => set({ listHighlight: null }), HIGHLIGHT_MS)
+  },
+  clearListHighlight: () => {
+    clearTimeout(highlightTimer)
+    set({ listHighlight: null })
+  },
+  setWebWindows: (webWindows) => set({ webWindows }),
+  setInstalledBrowsers: (installedBrowsers) => set({ installedBrowsers }),
+  setAgentRequests: (agentRequests) => set({ agentRequests }),
+  setBookmarks: (bookmarks) => set({ bookmarks }),
+  setBookmarkSuggestions: (bookmarkSuggestions) => set({ bookmarkSuggestions }),
+  setNotifications: (notifications) => set({ notifications }),
+}))
+
+/** Which sesh to show after the list of open seshes changed. */
+function shownAfterChange(state: AppState, seshes: OpenSesh[]): string | null {
+  const shown = state.shownSeshId
+  const isShown = ({ sesh }: OpenSesh): boolean => sesh.id === shown
+  if (seshes.some(isShown)) return shown
+  // Shown before and gone now, so closed: show the sesh that took its place, or the one before it.
+  const closedIndex = state.seshes.findIndex(isShown)
+  if (closedIndex !== -1) return seshes[Math.min(closedIndex, seshes.length - 1)]?.sesh.id ?? null
+  // In neither list: a sesh that has just started, whose entry comes with a later change.
+  return shown ?? seshes[0]?.sesh.id ?? null
+}
+
+/** The browser a sesh's pages open in when none is asked for, as the user's setting and the installed browsers say. */
+export function useWebBrowser(): BrowserId {
+  return useAppStore((state) => {
+    const chosen = state.settings?.webBrowser ?? DEFAULT_BROWSER
+    return (state.installedBrowsers && effectiveBrowser(chosen, state.installedBrowsers)) ?? chosen
+  })
+}
+
+/** The open sesh the main window shows, if any. */
+export function shownOpenSesh(state: Pick<AppState, 'seshes' | 'shownSeshId'>): OpenSesh | undefined {
+  return state.seshes.find(({ sesh }) => sesh.id === state.shownSeshId)
+}

@@ -1,0 +1,16 @@
+.app {
+  display: flex;
+  height: 100%;
+}
+
+.workspace {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  min-width: 0;
+}
+
+.main {
+  flex: 1;
+  min-height: 0;
+}

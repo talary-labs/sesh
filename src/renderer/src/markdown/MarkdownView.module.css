@@ -1,0 +1,185 @@
+.view {
+  flex: 1 1 0;
+  min-height: 0;
+  height: 100%;
+  overflow: auto;
+  background: var(--bg-terminal);
+  outline: none;
+  user-select: text;
+}
+
+.document {
+  max-width: 82ch;
+  margin: 0 auto;
+  padding: 20px 28px 48px;
+  font-size: 14px;
+  line-height: 1.6;
+  overflow-wrap: break-word;
+}
+
+.document h1,
+.document h2,
+.document h3,
+.document h4,
+.document h5,
+.document h6 {
+  margin: 1.4em 0 0.5em;
+  line-height: 1.25;
+  font-weight: 600;
+}
+
+.document h1 {
+  font-size: 1.9em;
+  padding-bottom: 0.25em;
+  border-bottom: 1px solid var(--border);
+}
+
+.document h2 {
+  font-size: 1.45em;
+  padding-bottom: 0.2em;
+  border-bottom: 1px solid var(--border);
+}
+
+.document h3 {
+  font-size: 1.2em;
+}
+
+.document > :first-child {
+  margin-top: 0;
+}
+
+.document p,
+.document ul,
+.document ol,
+.document blockquote,
+.document pre,
+.document table {
+  margin: 0 0 1em;
+}
+
+.document a {
+  color: var(--accent);
+  text-decoration: none;
+  cursor: pointer;
+}
+
+.document a:hover {
+  text-decoration: underline;
+}
+
+.document .deadLink {
+  color: var(--text-muted);
+  text-decoration: underline dotted;
+  cursor: default;
+}
+
+.document code {
+  font-family: 'Cascadia Code', Consolas, monospace;
+  font-size: 0.9em;
+  padding: 0.15em 0.35em;
+  border-radius: 4px;
+  background: var(--bg-raised);
+}
+
+.document pre {
+  padding: 12px 14px;
+  overflow-x: auto;
+  border-radius: var(--radius);
+  background: var(--bg-raised);
+  border: 1px solid var(--border);
+}
+
+.document pre code {
+  padding: 0;
+  background: none;
+  font-size: 0.88em;
+}
+
+.document blockquote {
+  padding: 0 1em;
+  color: var(--text-muted);
+  border-left: 3px solid var(--border);
+}
+
+.document table {
+  display: block;
+  max-width: 100%;
+  overflow-x: auto;
+  border-collapse: collapse;
+}
+
+.document th,
+.document td {
+  padding: 5px 12px;
+  border: 1px solid var(--border);
+}
+
+.document th {
+  background: var(--bg-raised);
+  font-weight: 600;
+}
+
+.document ul,
+.document ol {
+  padding-left: 2em;
+}
+
+.document li + li {
+  margin-top: 0.2em;
+}
+
+.document :global(.contains-task-list) {
+  padding-left: 1.2em;
+  list-style: none;
+}
+
+.document input[type='checkbox'] {
+  margin: 0 0.5em 0 0;
+  vertical-align: middle;
+}
+
+.document hr {
+  height: 1px;
+  margin: 1.5em 0;
+  border: 0;
+  background: var(--border);
+}
+
+.document img {
+  max-width: 100%;
+}
+
+.missingPicture {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 2px 8px;
+  color: var(--text-muted);
+  border: 1px dashed var(--border);
+  border-radius: 4px;
+  font-size: 0.9em;
+}
+
+.problem {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 4px;
+  height: 100%;
+  padding: 32px;
+  color: var(--text-muted);
+  text-align: center;
+}
+
+.problem p {
+  max-width: 560px;
+  margin: 0;
+  overflow-wrap: anywhere;
+}
+
+.problem .problemTitle {
+  color: var(--text);
+  font-size: 16px;
+  font-weight: 600;
+}

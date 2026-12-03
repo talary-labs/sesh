@@ -1,0 +1,111 @@
+.listToggle {
+  padding: 2px 6px;
+  border-color: transparent;
+  background: transparent;
+  color: var(--text-muted);
+}
+
+.listToggle:hover {
+  color: var(--text);
+}
+
+.empty {
+  margin: 0;
+  padding: 4px 12px 6px;
+  color: var(--text-muted);
+  font-size: 12px;
+  line-height: 1.4;
+}
+
+.entries {
+  display: flex;
+  flex-direction: column;
+}
+
+.entry {
+  display: flex;
+  align-items: center;
+  padding-right: 4px;
+  color: var(--text-muted);
+  /* The sesh's colour, shared with the header, its folder group entry and the tags of its web windows. */
+  box-shadow: inset 3px 0 0 var(--sesh-colour, transparent);
+}
+
+.entry:hover {
+  background: var(--bg-hover);
+}
+
+.shown {
+  background: var(--bg-terminal);
+  color: var(--text);
+}
+
+.entryButton {
+  display: flex;
+  flex: 1;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+  padding: 5px 6px 5px 14px;
+  border: none;
+  background: none;
+  color: inherit;
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+
+.entryButton:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: -2px;
+}
+
+.names {
+  display: flex;
+  flex: 1;
+  align-items: baseline;
+  gap: 6px;
+  min-width: 0;
+}
+
+.name {
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+
+.folder {
+  flex-shrink: 1;
+  min-width: 0;
+  overflow: hidden;
+  color: var(--text-muted);
+  font-size: 11px;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+
+.floatingMark {
+  flex-shrink: 0;
+  color: var(--accent);
+}
+
+/* Shown on hover, keyboard focus and the shown entry, so a long Active section stays calm. */
+.entryAction {
+  padding: 3px;
+  opacity: 0;
+}
+
+.shown .entryAction,
+.entry:hover .entryAction,
+.entry:focus-within .entryAction {
+  opacity: 1;
+}
+
+.group {
+  padding: 2px 0;
+}
+
+/* Entries in a folder group sit under its name, as in the folder groups below. */
+.group .entryButton {
+  padding-left: 26px;
+}

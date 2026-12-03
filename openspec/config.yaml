@@ -1,0 +1,65 @@
+schema: spec-driven
+
+context: |
+  sesh is a desktop app for starting and managing AI coding-agent sessions (Claude Code first).
+  The session is the primary thing the user sees and works with. Git is an optional action taken
+  from a session, never a prerequisite. Sessions must work in any folder: a git repo, a plain
+  folder, a subfolder of a repo, a root folder that contains many repos, or a notes vault.
+  The owner works mostly on Windows and Android, and moves sessions back and forth between the
+  desktop and the phone. sesh must run on Windows and Linux, with macOS later.
+  Git hosting must treat Azure DevOps and GitHub as equals.
+
+  Technical constraints (these belong in design.md only, never in proposals or specs):
+  Electron with TypeScript for the main process, React with TypeScript for the UI, xterm.js with
+  the WebGL renderer, node-pty (ConPTY on Windows). Claude Code is the session engine: reuse its
+  saved transcripts and its resume, session-id and remote-control options rather than rebuilding
+  them. Mobile access goes through Claude Code Remote Control and the official Claude Android app;
+  sesh does not ship its own mobile app. No path or shell assumptions tied to one OS.
+
+rules:
+  proposal:
+    - Follow the openspec-authoring-guidance skill.
+    - Technology-free and feature-oriented. Describe the user problem, the ask and the observable outcome. No frameworks, libraries, file paths, CLI flags or data formats.
+    - State what is out of scope.
+  specs:
+    - Follow the openspec-authoring-guidance skill.
+    - Write requirements, not design. Each requirement is a user-observable guarantee with GIVEN/WHEN/THEN scenarios.
+    - Technology-free. No frameworks, libraries, file paths, CLI flags, data formats, or internal component names. A spec must still hold if the implementation stack changed.
+    - Organise capabilities by user-facing feature (for example session-list, session-launch, session-restore), not by technical layer.
+  design:
+    - Follow the openspec-authoring-guidance skill.
+    - This is where the technical constraints from the context apply. Record decisions, alternatives considered and trade-offs.
+    - "UX follows CLAUDE.md: text and icons on buttons where sensible, tooltips on every control, short in-context help, no clutter."
+  tasks:
+    - Group tasks; each task independently verifiable.
+
+# Project context (optional)
+# Add only constraints that should guide OpenSpec artifacts and workflows.
+# Include constraints an agent cannot infer by reading the code.
+# Keep general project documentation and discoverable codebase facts out.
+# Example:
+#   context: |
+#     Designs and tasks must cover Windows, macOS, and Linux
+#     Write all artifacts in Spanish
+
+# Per-artifact rules (optional)
+# Add custom rules for specific artifacts.
+# Example:
+#   rules:
+#     proposal:
+#       - Keep proposals under 500 words
+#       - Always state what is out of scope
+#     tasks:
+#       - Break tasks into chunks of max 2 hours
+
+# Per-operation guidance (optional)
+# Add advisory guidance for how apply and archive work should be conducted.
+# This is separate from artifact rules above.
+# Example:
+#   operations:
+#     apply:
+#       guidance:
+#         - Keep test summaries concise
+#     archive:
+#       guidance:
+#         - Summarize the archive outcome before finishing

@@ -6,7 +6,8 @@ describe('bookmarkInstructions', () => {
     const text = bookmarkInstructions(['Deskly ticket', 'Release dashboard'])
     expect(text).toContain('sesh-open --bookmark "<name>" [values]')
     expect(text).toContain('sesh-open --bookmarks --favourites [words]')
-    expect(text).toContain('You cannot add or change bookmarks')
+    expect(text).toContain('You cannot add or change bookmarks yourself')
+    expect(text).toContain('sesh-open --suggest-bookmark')
     expect(text).toContain('Bookmarks for this folder: Deskly ticket, Release dashboard.')
   })
 

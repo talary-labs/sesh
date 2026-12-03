@@ -1,8 +1,8 @@
 import { positionalValues, searchBookmarks } from '../../shared/bookmarks/search'
 import { secretIn } from '../../shared/bookmarks/secrets'
-import { escapeBraces, parseTemplate, templateText } from '../../shared/bookmarks/template'
+import { escapeBraces, parseTemplate, templateMatches, templateText } from '../../shared/bookmarks/template'
 import type { Blank, BookmarkItem } from '../../shared/bookmarks/types'
-import { sameName } from '../../shared/bookmarks/validate'
+import { checkBookmark, sameName } from '../../shared/bookmarks/validate'
 import { favouriteItem, fillBookmark, type ApplicableBookmark, type Bookmarks } from '../bookmarks/bookmarks'
 import type { AgentPages } from './agent-pages'
 import type { OpenAnswer } from './protocol'
@@ -15,9 +15,11 @@ export interface AgentBookmarksOptions {
   /** The folder of an open sesh. */
   folderOf(seshId: string): string | undefined
   pages: Pick<AgentPages, 'handle'>
+  /** Shows the owner a bookmark the agent suggests, to save or turn down. */
+  offer(seshId: string, name: string, address: string): void
 }
 
-/** Bookmarks the agent and tools in a sesh list and open by name. They can never change one. */
+/** Bookmarks the agent and tools in a sesh list, open by name and suggest. They can never change one. */
 export class AgentBookmarks {
   constructor(private readonly options: AgentBookmarksOptions) {}
 
@@ -35,6 +37,40 @@ export class AgentBookmarks {
     if ('missing' in filled) return { outcome: 'problem', message: missingMessage(found, filled.missing) }
     const given = found.blanks.map(({ name }) => values.values[name]).filter((value) => value !== undefined)
     return this.options.pages.handle(seshId, filled.address, { label: [found.name, ...given].join(' ') })
+  }
+
+  /** Offers the owner a bookmark to save, once checked as any bookmark is, with a new name and an address not covered. */
+  suggest(seshId: string, name: string, args: readonly string[]): Promise<OpenAnswer> {
+    const folder = this.options.folderOf(seshId)
+    if (folder === undefined) return Promise.resolve(notOpen())
+    const checked = checkBookmark(name, args[0] ?? '')
+    if (!checked.ok) return Promise.resolve({ outcome: 'problem', message: `Not suggested: ${checked.message}` })
+    const applicable = this.options.bookmarks.applicable(folder)
+    // A bookmark of the owner's own hides one from a folder file with its name, so the name must be new.
+    const named = applicable.find(({ item }) => sameName(item.name, checked.name))
+    if (named) {
+      return Promise.resolve({
+        outcome: 'problem',
+        message: `Not suggested: a bookmark named "${named.item.name}" exists already. Choose another name.`,
+      })
+    }
+    const plain = checked.template.blanks.length === 0
+    const existing = applicable.find(
+      ({ item }) =>
+        withoutBlankNames(item.address) === withoutBlankNames(checked.address) ||
+        (plain && templateMatches(item.address, checked.address)),
+    )
+    if (existing) {
+      return Promise.resolve({
+        outcome: 'problem',
+        message: `Not suggested: the bookmark "${existing.item.name}" already opens this address.`,
+      })
+    }
+    this.options.offer(seshId, checked.name, checked.address)
+    return Promise.resolve({
+      outcome: 'suggested',
+      message: `sesh shows "${checked.name}" to the user to save or turn down. It is not saved until they save it.`,
+    })
   }
 
   /** Lists the bookmarks for the sesh (`own`) or the browser's favourites, narrowed by the words. */
@@ -70,6 +106,11 @@ export class AgentBookmarks {
       ...(more > 0 ? [`  ...and ${more} more; add words to narrow the list.`] : []),
     ].join('\n')
   }
+}
+
+/** An address with each blank's name and default left out, so addresses that differ only there compare equal. */
+function withoutBlankNames(address: string): string {
+  return address.replace(/(\{\{|\}\})|\{[^{}]*\}/g, (_match, escaped: string | undefined) => escaped ?? '{}')
 }
 
 function notOpen(): OpenAnswer {

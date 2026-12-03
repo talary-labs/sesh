@@ -30,7 +30,8 @@ const MAX_SHAPES_A_DAY = 5000
 
 /** An offer shown, with what answering it needs. */
 interface HeldOffer extends BookmarkSuggestion {
-  shape: string
+  /** The kind of page declined with "never"; none for the agent's offer. */
+  shape?: string
   draft: BookmarkDraft
 }
 
@@ -101,8 +102,28 @@ export class BookmarkSuggestions extends EventEmitter<{ changed: [suggestions: B
     if (!offer) return undefined
     this.offers = this.offers.filter((other) => other !== offer)
     this.emitChanged()
-    if (answer === 'never') this.declined.set([...this.declined.value, offer.shape].slice(-MAX_DECLINED))
+    if (answer === 'never' && offer.shape !== undefined) {
+      this.declined.set([...this.declined.value, offer.shape].slice(-MAX_DECLINED))
+    }
     return answer === 'save' ? offer.draft : undefined
+  }
+
+  /**
+   * Shows the bookmark a sesh's agent suggests, whether or not sesh's own offers are on: the owner's conversation asked
+   * for it. The name and address must already be checked as a bookmark's are.
+   */
+  offerFromAgent(seshId: string, name: string, address: string): void {
+    if (!this.options.isOpen(seshId)) return
+    const parsed = parseTemplate(address)
+    this.show({
+      id: randomUUID(),
+      seshId,
+      from: 'agent',
+      label: name,
+      plain: 'template' in parsed && parsed.template.blanks.length === 0,
+      addresses: [address],
+      draft: { name, address, tags: [], folders: [], pinned: false },
+    })
   }
 
   private offerFor(seshId: string, shape: string, seen: Seen): void {
@@ -113,17 +134,21 @@ export class BookmarkSuggestions extends EventEmitter<{ changed: [suggestions: B
     // Different pages with nothing to make a blank of (they differ only in their fragment or parameter order).
     if (plain && seen.addresses.length > 1) return
     this.offeredToday.add(shape)
-    const offer: HeldOffer = {
+    this.show({
       id: randomUUID(),
       seshId,
+      from: 'pages',
       label: plain ? (seen.addresses[0] ?? shapeLabel(shape)) : shapeLabel(shape),
       plain,
       addresses: [...seen.addresses],
       shape,
       draft,
-    }
+    })
+  }
+
+  private show(offer: HeldOffer): void {
     // One offer per sesh: a newer one takes the older one's place.
-    this.offers = [...this.offers.filter((other) => other.seshId !== seshId), offer]
+    this.offers = [...this.offers.filter((other) => other.seshId !== offer.seshId), offer]
     this.emitChanged()
   }
 

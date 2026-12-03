@@ -360,6 +360,10 @@ The owner's requests while using sesh day to day, newest last. Each is discussed
 37. **Easy install for a teammate** (2026-11-30, done in `easy-install`). The README now says how to install sesh
     for daily use on Windows: `npm run install:windows` checks Node.js and Claude Code, installs, builds and adds sesh
     to the Start menu. It also says how to add the browser extension and how to update.
+38. **The agent suggests bookmarks** (2026-12-02, done in `agent-suggests-bookmark`). Asked to add a staging portal
+    page to the bookmarks, the agent could not. Now `sesh-open --suggest-bookmark "<name>" <address>` shows the
+    bookmark in the sesh's offer bar; the owner reviews and saves it in the bookmark form, or says no. The agent still
+    cannot save, change or delete a bookmark, and a name already in use or an address with a token is refused.
 ## Ideas, not planned yet
 
 - **A slower close test** (2026-11-17). `active-seshes.spec.ts` "closing sesh and stopping the seshes" went from 3.5 s

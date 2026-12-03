@@ -173,6 +173,25 @@ describe('sesh-open', () => {
     expect(listed).toMatchObject({ code: 0, out: ['A, B'] })
   })
 
+  it('asks the sesh to suggest a bookmark with its name and one address, and prints the answer', async () => {
+    const address = 'https://stg.example.com/v/{id}/review'
+    const result = await run(['--suggest-bookmark', 'Booking review', address], sesh, () =>
+      Promise.resolve({ outcome: 'suggested', message: 'Shown to the user.' }),
+    )
+    expect(result.asked).toEqual([
+      ['pipe', { version: 1, token: 'token', kind: 'suggest-bookmark', target: 'Booking review', args: [address] }],
+    ])
+    expect(result).toMatchObject({ code: 0, out: ['Shown to the user.'] })
+    expect(await run(['--suggest-bookmark', 'Booking review', address], {})).toMatchObject({
+      code: 1,
+      err: [BOOKMARKS_OUTSIDE],
+    })
+    expect((await run(['--suggest-bookmark', 'Booking review'])).code).toBe(2)
+    expect((await run(['--suggest-bookmark', ' ', address])).code).toBe(2)
+    expect((await run(['--suggest-bookmark', 'a', address, 'extra'])).code).toBe(2)
+    expect((await run([address, '--suggest-bookmark', 'a'])).code).toBe(2)
+  })
+
   it('refuses bookmark flags mixed with others', async () => {
     expect((await run(['--bookmark'])).code).toBe(2)
     expect((await run(['--bookmarks', '--markdown'])).code).toBe(2)

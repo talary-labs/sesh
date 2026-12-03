@@ -22,6 +22,40 @@ function setup(options: { dir?: string; covered?: string[] } = {}) {
 }
 
 describe('BookmarkSuggestions', () => {
+  it("shows the agent's suggestion even with offers off, and saving it gives its bookmark to fill in", () => {
+    const { suggestions, state } = setup()
+    state.enabled = false
+    suggestions.offerFromAgent('a', 'Booking review', 'https://stg.example.com/v/{id}/review')
+    expect(suggestions.list()).toMatchObject([
+      {
+        seshId: 'a',
+        from: 'agent',
+        label: 'Booking review',
+        plain: false,
+        addresses: ['https://stg.example.com/v/{id}/review'],
+      },
+    ])
+    const [offer] = suggestions.list()
+    expect(suggestions.answer(offer?.id ?? '', 'save')).toEqual({
+      name: 'Booking review',
+      address: 'https://stg.example.com/v/{id}/review',
+      tags: [],
+      folders: [],
+      pinned: false,
+    })
+  })
+
+  it("turns the agent's suggestion down without declining any kind of page, and ignores one for a closed sesh", () => {
+    const { suggestions } = setup()
+    suggestions.offerFromAgent('closed', 'Dashboard', 'https://release.example.com/dashboard')
+    expect(suggestions.list()).toEqual([])
+    suggestions.offerFromAgent('a', 'Dashboard', 'https://release.example.com/dashboard')
+    expect(suggestions.list()).toMatchObject([{ plain: true }])
+    expect(suggestions.answer(suggestions.list()[0]?.id ?? '', 'never')).toBeUndefined()
+    for (let i = 0; i < 3; i++) suggestions.noteOpen('a', 'https://release.example.com/dashboard')
+    expect(suggestions.list()).toMatchObject([{ from: 'pages', plain: true }])
+  })
+
   it('offers a smart address at the third page of the same kind in a day', () => {
     const { suggestions } = setup()
     suggestions.noteOpen('a', ticket(4521))

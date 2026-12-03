@@ -181,6 +181,7 @@ void app.whenReady().then(() => {
       markdown: (seshId, target) => agentMarkdown.handle(seshId, target),
       bookmark: (seshId, target, { args }) => agentBookmarks.open(seshId, target, args),
       bookmarks: (seshId, target, { args }) => agentBookmarks.list(seshId, target, args),
+      'suggest-bookmark': (seshId, target, { args }) => agentBookmarks.suggest(seshId, target, args),
       'this-page': (seshId) => agentThisPage.handle(seshId),
     },
     report: notices.report,
@@ -234,6 +235,7 @@ void app.whenReady().then(() => {
     bookmarks,
     folderOf: (seshId) => seshes.folderOf(seshId),
     pages: agentPages,
+    offer: (seshId, name, address) => bookmarkSuggestions.offerFromAgent(seshId, name, address),
   })
   const agentMarkdown = new AgentMarkdown({
     choice: () => settings.get().agentMarkdown,

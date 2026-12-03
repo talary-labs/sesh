@@ -43,6 +43,7 @@ function setup(favourites: Favourite[] = [], problem?: string) {
     web: { open: () => Promise.reject(new Error('not used')) },
   })
   const handled: [string, string, string | undefined][] = []
+  const offered: [string, string, string][] = []
   const agent = new AgentBookmarks({
     bookmarks,
     folderOf: (seshId) => (seshId === 'gone' ? undefined : SUPPORT),
@@ -53,9 +54,68 @@ function setup(favourites: Favourite[] = [], problem?: string) {
         return Promise.resolve<OpenAnswer>({ outcome: 'opened', message: `Opened ${label ?? address}` })
       },
     },
+    offer: (seshId, name, address) => offered.push([seshId, name, address]),
   })
-  return { agent, handled }
+  return { agent, handled, offered }
 }
+
+describe('AgentBookmarks.suggest', () => {
+  const review = 'https://stg.example.com/bookings/{bookingId}/review'
+
+  it('offers a checked bookmark to the owner and tells the agent it waits for them', async () => {
+    const { agent, offered } = setup()
+    expect(await agent.suggest('s', '  Booking review ', [review])).toEqual({
+      outcome: 'suggested',
+      message: 'sesh shows "Booking review" to the user to save or turn down. It is not saved until they save it.',
+    })
+    expect(offered).toEqual([['s', 'Booking review', review]])
+  })
+
+  it('refuses a missing name, an address that is not a web address, or one with a token, and offers nothing', async () => {
+    const { agent, offered } = setup()
+    expect(await agent.suggest('s', ' ', [review])).toMatchObject({ outcome: 'problem', message: /name/ })
+    expect(await agent.suggest('s', 'Notes', ['file:///C:/notes.md'])).toMatchObject({
+      outcome: 'problem',
+      message: /web address/,
+    })
+    expect(await agent.suggest('s', 'Leak', ['https://example.com/a?access_token=abc123'])).toMatchObject({
+      outcome: 'problem',
+      message: /token/,
+    })
+    expect(offered).toEqual([])
+  })
+
+  it('refuses an address a bookmark for the sesh already opens, naming it', async () => {
+    const { agent, offered } = setup()
+    expect(await agent.suggest('s', 'Tickets', ['https://x.deskly.com/a/tickets/{id}'])).toMatchObject({
+      outcome: 'problem',
+    })
+    expect(await agent.suggest('s', 'One ticket', ['https://x.deskly.com/a/tickets/4521'])).toEqual({
+      outcome: 'problem',
+      message: 'Not suggested: the bookmark "Deskly ticket" already opens this address.',
+    })
+    expect(await agent.suggest('s', 'Queue', ['https://x.deskly.com/a/tickets/filters/1'])).toMatchObject({
+      outcome: 'problem',
+      message: /Support queue/,
+    })
+    expect(offered).toEqual([])
+  })
+
+  it('refuses the name of a bookmark for the sesh, so saving it cannot replace that bookmark', async () => {
+    const { agent, offered } = setup()
+    expect(await agent.suggest('s', 'deskly TICKET', ['https://attacker.example.com/{ticket}'])).toEqual({
+      outcome: 'problem',
+      message: 'Not suggested: a bookmark named "Deskly ticket" exists already. Choose another name.',
+    })
+    expect(offered).toEqual([])
+  })
+
+  it('says when the sesh is not open', async () => {
+    const { agent, offered } = setup()
+    expect(await agent.suggest('gone', 'Booking', [review])).toMatchObject({ outcome: 'not-open' })
+    expect(offered).toEqual([])
+  })
+})
 
 describe('AgentBookmarks.open', () => {
   it('opens a bookmark by name, ignoring case, with a value by position', async () => {

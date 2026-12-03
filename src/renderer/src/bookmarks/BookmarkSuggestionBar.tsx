@@ -1,4 +1,4 @@
-import { BellOff, BookmarkPlus, Clock, Lightbulb } from 'lucide-react'
+import { BellOff, BookmarkPlus, Clock, Lightbulb, X } from 'lucide-react'
 import { PAGES_FOR_OFFER, type BookmarkSuggestion, type SuggestionAnswer } from '../../../shared/bookmarks/suggestions'
 import { useAppStore } from '../store'
 import { focusTab } from '../terminal/focus-registry'
@@ -13,7 +13,7 @@ interface BookmarkSuggestionBarProps {
   shownTabId: string
 }
 
-/** sesh's offer to save pages opened again and again today as one bookmark. Only the owner answers it. */
+/** An offer to save a bookmark: pages opened again and again today, or one the agent suggests. Only the owner answers it. */
 export function BookmarkSuggestionBar({ suggestion, seshFolder, shownTabId }: BookmarkSuggestionBarProps) {
   const answer = async (choice: SuggestionAnswer): Promise<void> => {
     const draft = await window.sesh.bookmarkSuggestions.answer(suggestion.id, choice)
@@ -21,6 +21,34 @@ export function BookmarkSuggestionBar({ suggestion, seshFolder, shownTabId }: Bo
     else focusTab(shownTabId)
   }
   const what = suggestion.plain ? 'bookmark' : 'smart address'
+  if (suggestion.from === 'agent') {
+    const [address] = suggestion.addresses
+    return (
+      <div
+        className={styles.bar}
+        role="region"
+        aria-label="Bookmark suggestion"
+        data-bookmark-suggestion={suggestion.id}
+      >
+        <Lightbulb size={16} aria-hidden />
+        <span className={styles.text} title={address}>
+          {`The agent suggests a ${what}: ${suggestion.label}, ${address}. Save it?`}
+        </span>
+        <Button
+          icon={BookmarkPlus}
+          label="Review and save..."
+          tooltip="Open the bookmark form with this bookmark filled in. Nothing is saved until you save the form"
+          onClick={() => void answer('save')}
+        />
+        <Button
+          icon={X}
+          label="No"
+          tooltip="Turn this suggestion down; nothing is saved"
+          onClick={() => void answer('later')}
+        />
+      </div>
+    )
+  }
   return (
     <div className={styles.bar} role="region" aria-label="Bookmark suggestion" data-bookmark-suggestion={suggestion.id}>
       <Lightbulb size={16} aria-hidden />

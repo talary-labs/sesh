@@ -12,6 +12,7 @@ const USAGE = `Usage: sesh-open [--browser <name>] <address>
        sesh-open [--markdown | --kind markdown] <file.md>
        sesh-open --bookmark <name> [value | blank=value]...
        sesh-open --bookmarks [--favourites] [words]...
+       sesh-open --suggest-bookmark <name> <address>
        sesh-page (or sesh-open --this-page)
 
 Opens a web page as a web window of the sesh this runs in, or a Markdown file
@@ -29,17 +30,21 @@ bookmarks for this sesh, narrowed by the words given; with --favourites it
 lists the favourites of the user's browser instead. Bookmarks only open and
 list inside a sesh.
 
+--suggest-bookmark asks the user to save a bookmark. sesh shows it to them, and
+they save it or turn it down; you cannot save it yourself. Write a blank in the
+address as {name}, such as https://example.com/tickets/{ticket}.
+
 sesh-page prints the title and address of the page the user is looking at in
 this sesh, if their settings allow it; sesh may ask them first and wait for
 their answer. It works only inside a sesh.`
 
 /** Said when a bookmark is opened or listed outside a sesh. */
-export const BOOKMARKS_OUTSIDE = 'Bookmarks can only be opened or listed inside a sesh.'
+export const BOOKMARKS_OUTSIDE = 'Bookmarks can only be opened, listed or suggested inside a sesh.'
 
 /** Said when a sesh's program asks while sesh itself is closed; its sesh keeps running meanwhile. */
 const NOT_RUNNING = 'sesh is not running'
 
-export const BOOKMARKS_NOT_RUNNING = `${NOT_RUNNING}, so bookmarks cannot be opened or listed until it is started again.`
+export const BOOKMARKS_NOT_RUNNING = `${NOT_RUNNING}, so bookmarks cannot be opened, listed or suggested until it is started again.`
 
 /** Said when the page in view is asked for outside a sesh. */
 export const THIS_PAGE_OUTSIDE = 'sesh-page can only tell the page in view inside a sesh.'
@@ -134,7 +139,7 @@ async function askForThisPage(system: ClientSystem): Promise<number> {
   return 0
 }
 
-/** Opens or lists bookmarks: only sesh knows them, so there is nothing to fall back on outside a sesh. */
+/** Opens, lists or suggests bookmarks: only sesh knows them, so there is nothing to fall back on outside a sesh. */
 async function askForBookmarks(
   system: ClientSystem,
   { kind, target, args }: { kind: OpenKind; target: string; args: string[] },
@@ -221,7 +226,7 @@ async function openOutside(
   return 0
 }
 
-type BookmarkRequest = { kind: 'bookmark' | 'bookmarks'; target: string; args: string[] }
+type BookmarkRequest = { kind: 'bookmark' | 'bookmarks' | 'suggest-bookmark'; target: string; args: string[] }
 
 type Parsed =
   | { kind?: OpenKind; target: string; browser?: string }
@@ -237,6 +242,11 @@ function parseArgs(args: string[]): Parsed {
   if (first === '--bookmark') {
     return name?.trim() ? { bookmark: { kind: 'bookmark', target: name, args: values } } : undefined
   }
+  if (first === '--suggest-bookmark') {
+    const [address] = values
+    if (!name?.trim() || values.length !== 1 || address === undefined) return undefined
+    return { bookmark: { kind: 'suggest-bookmark', target: name, args: [address] } }
+  }
   if (args.includes('--bookmarks')) {
     const flags = new Set(['--bookmarks', '--favourites'])
     const words = args.filter((arg) => !flags.has(arg))
@@ -244,7 +254,8 @@ function parseArgs(args: string[]): Parsed {
     const favourites = args.includes('--favourites')
     return { bookmark: { kind: 'bookmarks', target: favourites ? 'favourites' : 'own', args: words } }
   }
-  if (args.some((arg) => arg === '--bookmark' || arg === '--favourites' || arg === '--this-page')) return undefined
+  const placed = ['--bookmark', '--suggest-bookmark', '--favourites', '--this-page']
+  if (args.some((arg) => placed.includes(arg))) return undefined
   let kind: OpenKind | undefined
   let browser: string | undefined
   const rest: string[] = []

@@ -56,6 +56,51 @@ test('pages the agent opens count, and only the owner sees the offer', async ({ 
   expect(told).toEqual([])
 })
 
+test('the agent suggests a bookmark, the owner saves it from the form or says no, and a token is refused', async ({
+  sesh,
+  dirs,
+}) => {
+  const seshId = await sesh.startSesh(folder(dirs, 'support'))
+  const agentRuns = async (command: string): Promise<string> => {
+    const before = (await sesh.screenText(seshId)).length
+    await sesh.enter(`/run ${command}`)
+    await expect
+      .poll(async () => (await sesh.screenText(seshId)).slice(before), { timeout: START_MS })
+      .toMatch(/exit \d+/)
+    return (await sesh.screenText(seshId)).slice(before)
+  }
+  const review = 'https://stg.example.com/bookings/{bookingId}/review'
+
+  expect(await agentRuns(`sesh-open --suggest-bookmark "Booking review" '${review}'`)).toContain(
+    'sesh shows "Booking review" to the user',
+  )
+  const offer = bar(sesh, seshId)
+  await expect(offer).toContainText(`The agent suggests a smart address: Booking review, ${review}. Save it?`)
+  expect(await sesh.page.evaluate(() => window.sesh.bookmarks.list())).toEqual([])
+  await offer.getByRole('button', { name: 'Review and save...' }).click()
+  const form = sesh.page.getByRole('dialog', { name: 'Add a bookmark' })
+  await expect(form.getByLabel('Name')).toHaveValue('Booking review')
+  await expect(form.getByLabel('Address')).toHaveValue(review)
+  await form.getByRole('button', { name: 'Save' }).click()
+  await expect(form).toBeHidden()
+  expect(await sesh.page.evaluate(() => window.sesh.bookmarks.list())).toMatchObject([
+    { name: 'Booking review', address: review },
+  ])
+
+  expect(await agentRuns(`sesh-open --suggest-bookmark "Same review" '${review}'`)).toContain(
+    'the bookmark "Booking review" already opens this address',
+  )
+  expect(await agentRuns(`sesh-open --suggest-bookmark Leak 'https://stg.example.com/a?access_token=abc123'`)).toMatch(
+    /Not suggested: .*token/,
+  )
+  await expect(offer).toBeHidden()
+
+  await agentRuns(`sesh-open --suggest-bookmark Dashboard https://release.example.com/dashboard`)
+  await offer.getByRole('button', { name: 'No', exact: true }).click()
+  await expect(offer).toBeHidden()
+  expect(await sesh.page.evaluate(() => window.sesh.bookmarks.list())).toHaveLength(1)
+})
+
 test('Not now hides the offer for the day, and a plain page three times offers a bookmark', async ({ sesh, dirs }) => {
   const seshId = await sesh.startSesh(folder(dirs, 'support'))
   await openPages(sesh, seshId, [ticket(11), ticket(22), ticket(33)])

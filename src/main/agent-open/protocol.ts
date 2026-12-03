@@ -1,9 +1,9 @@
 import { parseJsonRecord } from '../persistence/json-file'
 
 /** What a program in a sesh can ask sesh to open, or to tell (the page in view). Each kind has its own handler. */
-export type OpenKind = 'page' | 'markdown' | 'bookmark' | 'bookmarks' | 'this-page'
+export type OpenKind = 'page' | 'markdown' | 'bookmark' | 'bookmarks' | 'suggest-bookmark' | 'this-page'
 
-const OPEN_KINDS: readonly OpenKind[] = ['page', 'markdown', 'bookmark', 'bookmarks', 'this-page']
+const OPEN_KINDS: readonly OpenKind[] = ['page', 'markdown', 'bookmark', 'bookmarks', 'suggest-bookmark', 'this-page']
 
 export const PROTOCOL_VERSION = 1
 
@@ -21,17 +21,18 @@ export interface OpenRequest {
   token: string
   kind: OpenKind
   /**
-   * What to open: a web address for a page, a full path for a Markdown file, a bookmark's name; for a bookmark list,
-   * `own` or `favourites`; empty for the page in view.
+   * What to open: a web address for a page, a full path for a Markdown file, a bookmark's name (also of a suggested
+   * one); for a bookmark list, `own` or `favourites`; empty for the page in view.
    */
   target: string
-  /** A bookmark's blank values, or the words a bookmark list is narrowed by. */
+  /** A bookmark's blank values, the words a bookmark list is narrowed by, or a suggested bookmark's address. */
   args?: string[]
   /** For a page, the browser the agent named, exactly as given. */
   browser?: string
 }
 
-type OpenOutcome = 'opened' | 'already-open' | 'asked' | 'opened-outside' | 'not-open' | 'problem' | 'listed'
+type OpenOutcome =
+  'opened' | 'already-open' | 'asked' | 'opened-outside' | 'not-open' | 'problem' | 'listed' | 'suggested'
 
 /** sesh's answer, sent back as one line of JSON. `message` is for the agent to read. */
 export interface OpenAnswer {
@@ -47,6 +48,7 @@ const OUTCOMES: readonly OpenOutcome[] = [
   'not-open',
   'problem',
   'listed',
+  'suggested',
 ]
 
 function isOpenKind(value: unknown): value is OpenKind {

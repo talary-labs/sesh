@@ -48,10 +48,17 @@ export function FloatingApp({ tabId }: { tabId: string }) {
       {file ? (
         <MarkdownView tabId={tabId} focused />
       ) : (
-        <TerminalView tabId={tabId} focused fontFamily={settings.fontFamily} fontSize={settings.fontSize} />
+        <TerminalView
+          key={conversation ? (openSesh.conversationRun ?? 0) : undefined}
+          tabId={tabId}
+          focused
+          fontFamily={settings.fontFamily}
+          fontSize={settings.fontSize}
+        />
       )}
       {conversation && status.state === 'ended' && (
         <EndedNote
+          seshId={seshId}
           status={status}
           closeTooltip="Close this sesh and its window. The conversation is kept"
           onClose={() => quietly('close the sesh', window.sesh.seshes.close(seshId))}

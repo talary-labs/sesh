@@ -118,6 +118,8 @@ export interface OpenSesh {
   markdown: MarkdownTab[]
   /** The tab the sesh shows: its id (the sesh id for the conversation). */
   shownTabId: string
+  /** How many times the conversation started again in the open sesh; missing until it has. */
+  conversationRun?: number
 }
 
 export type LaunchProblem =

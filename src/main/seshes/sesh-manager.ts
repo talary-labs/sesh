@@ -159,6 +159,8 @@ interface OpenState {
   interrupted?: boolean
   /** Missing while no conversation runs in the sesh. */
   watcher?: ConversationWatcher
+  /** How many times the conversation started again in the open sesh. */
+  conversationRun: number
   terminals: TerminalTab[]
   /** The kind of shell of each terminal, by tab id. */
   shellIds: Map<string, string>
@@ -210,10 +212,21 @@ export class SeshManager extends EventEmitter<{ changed: [OpenSesh[]]; attention
     return [...this.open].flatMap(([id, state]) => {
       const sesh = this.options.store.get(id)
       if (!sesh) return []
-      const { status, activity, terminals, markdown, shownTabId } = state
+      const { status, activity, terminals, markdown, shownTabId, conversationRun } = state
       const background =
         status.state === 'running' ? backgroundWork(state.backgroundTasks, state.liveShells) : NO_BACKGROUND_WORK
-      return [{ sesh, status, activity, background, terminals: [...terminals], markdown: [...markdown], shownTabId }]
+      return [
+        {
+          sesh,
+          status,
+          activity,
+          background,
+          terminals: [...terminals],
+          markdown: [...markdown],
+          shownTabId,
+          ...(conversationRun > 0 ? { conversationRun } : {}),
+        },
+      ]
     })
   }
 
@@ -473,7 +486,31 @@ export class SeshManager extends EventEmitter<{ changed: [OpenSesh[]]; attention
     const exists = await this.options.conversations.exists(sesh.conversationId)
     if (this.open.get(seshId) !== state) return
     this.restoreSesh(sesh, sesh.colour ?? this.freeColour(), state.restoredFrom, exists)
+    // A floating conversation window keeps its view through the problem, so it needs a new run to attach afresh.
+    const restored = this.open.get(seshId)
+    if (restored && restored !== state) restored.conversationRun = state.conversationRun + 1
     this.emitChanged()
+  }
+
+  /**
+   * Starts the ended conversation of an open sesh again, in place, keeping its other tabs. A conversation the agent
+   * does not keep starts afresh under the same id. Resolves to why it could not start, or null.
+   */
+  async resume(seshId: string): Promise<string | null> {
+    const ended = this.open.get(seshId)
+    const sesh = this.options.store.get(seshId)
+    if (!ended || !sesh || ended.status.state !== 'ended' || isRestoreProblem(ended.status)) return null
+    const exists = await this.options.conversations.exists(sesh.conversationId)
+    // A second click may have resumed it while this one waited.
+    if (this.open.get(seshId) !== ended) return null
+    const result = this.launchChecked(
+      sesh,
+      exists ? 'resume' : 'new',
+      () => this.options.store.update(seshId, (s) => ({ ...s, lastActiveAt: now() })),
+      ended,
+    )
+    if (result.outcome === 'opened') return null
+    return result.outcome === 'problem' ? result.problem.message : RUNNING_ELSEWHERE
   }
 
   /** Marks the seshes closed, for a start that does not restore them. */
@@ -587,11 +624,7 @@ export class SeshManager extends EventEmitter<{ changed: [OpenSesh[]]; attention
           this.options.store.update(sesh.id, () => reopened),
         )
     if (result?.outcome !== 'opened') {
-      const message =
-        problem ??
-        (result?.outcome === 'problem'
-          ? result.problem.message
-          : 'The conversation runs in a Claude Code outside sesh. End it there, then try again.')
+      const message = problem ?? (result?.outcome === 'problem' ? result.problem.message : RUNNING_ELSEWHERE)
       this.openWithoutConversation(
         reopened,
         { state: 'ended', exitCode: 0, unexpected: true, restored: { problem: message } },
@@ -665,9 +698,9 @@ export class SeshManager extends EventEmitter<{ changed: [OpenSesh[]]; attention
 
   /**
    * Runs the agent on the sesh's conversation, new or resumed, once the folder, the agent and that the conversation
-   * runs nowhere else are checked. Saves the sesh with `save`.
+   * runs nowhere else are checked. Saves the sesh with `save`. An open sesh's `kept` state gives its tabs to the new one.
    */
-  private launchChecked(sesh: Sesh, conversation: ConversationMode, save: () => void): LaunchResult {
+  private launchChecked(sesh: Sesh, conversation: ConversationMode, save: () => void, kept?: OpenState): LaunchResult {
     const problem = (found: LaunchProblem): LaunchResult => ({ outcome: 'problem', problem: found })
     if (!isUsableFolder(sesh.folder)) return problem(folderUnavailable(sesh.folder))
     if (conversation === 'resume' && this.options.conversations.isRunningElsewhere(sesh.conversationId)) {
@@ -681,6 +714,7 @@ export class SeshManager extends EventEmitter<{ changed: [OpenSesh[]]; attention
       sesh,
       (settingsFile) => command(this.commandOptions(agent.path, sesh, settingsFile)),
       save,
+      kept,
     )
     if (launchProblem) return problem(launchProblem)
     this.updateTitle(sesh.id)
@@ -738,6 +772,7 @@ export class SeshManager extends EventEmitter<{ changed: [OpenSesh[]]; attention
     sesh: Sesh,
     command: (settingsFile: string) => LaunchCommand,
     save: () => void,
+    kept?: OpenState,
   ): LaunchProblem | undefined {
     const seshDir = path.join(this.options.seshesDir, sesh.id)
     const files = agentFilesIn(seshDir)
@@ -750,18 +785,26 @@ export class SeshManager extends EventEmitter<{ changed: [OpenSesh[]]; attention
         env: this.openEnv(sesh.id, agentEnv(this.options.env)),
       })
     } catch (error) {
-      this.options.openChannel?.release(sesh.id)
-      rmSync(seshDir, { recursive: true, force: true })
+      // An open sesh's other terminals still use its channel.
+      if (!kept) {
+        this.options.openChannel?.release(sesh.id)
+        rmSync(seshDir, { recursive: true, force: true })
+      }
       return launchFailed(launchCommand.file, error)
     }
     save()
-    this.follow(sesh, this.openRunning(sesh))
+    this.follow(sesh, this.openRunning(sesh, kept))
     return undefined
   }
 
-  /** Adds a sesh whose conversation runs, with no other tabs yet. */
-  private openRunning(sesh: Sesh): OpenState {
+  /** Adds a sesh whose conversation runs, with the tabs of its `kept` state or none yet. */
+  private openRunning(sesh: Sesh, kept?: OpenState): OpenState {
     const state = newOpenState(sesh.id, { state: 'running' })
+    if (kept) {
+      const { terminals, shellIds, shownTabId, nextTerminalNumber, markdown, nextMarkdownNumber } = kept
+      Object.assign(state, { terminals, shellIds, shownTabId, nextTerminalNumber, markdown, nextMarkdownNumber })
+      state.conversationRun = kept.conversationRun + 1
+    }
     this.open.set(sesh.id, state)
     return state
   }
@@ -939,6 +982,7 @@ export class SeshManager extends EventEmitter<{ changed: [OpenSesh[]]; attention
 
 const HOST_LOST_PROBLEM = 'The sesh host stopped unexpectedly, so this conversation stopped. Try again to resume it.'
 const STOPPED_PROBLEM = 'This sesh was stopped. Try again to resume it with its history.'
+const RUNNING_ELSEWHERE = 'The conversation runs in a Claude Code outside sesh. End it there, then try again.'
 
 /** How a sesh's conversation starts: new, or resumed after checking (or, when forced, not) that it runs elsewhere. */
 type ConversationMode = 'new' | 'resume' | 'resume-forced'
@@ -957,6 +1001,7 @@ function newOpenState(seshId: string, status: ConversationStatus): OpenState {
     status,
     activity: 'idle',
     backgroundTasks: NO_BACKGROUND_TASKS,
+    conversationRun: 0,
     terminals: [],
     shellIds: new Map(),
     shownTabId: seshId,

@@ -187,6 +187,23 @@ test('closing a sesh closes its terminals and their windows, and resuming it ope
   await expect(sesh.tabRow().getByRole('tab')).toHaveText(['Claude'])
 })
 
+test('an ended conversation resumes in place, keeping the terminals', async ({ sesh, dirs }) => {
+  const seshId = await sesh.startSesh(folder(dirs, 'support'))
+  await sesh.enter('keep the refund')
+  await sesh.waitForScreen(seshId, 'keep the refund')
+  await openTerminal(sesh, seshId, 1, 'support')
+  await sesh.tabRow().getByRole('tab', { name: 'Claude' }).click()
+  await sesh.enter('/exit')
+  await expect(sesh.activeEntry(seshId)).toHaveAttribute('data-state', 'ended')
+
+  await sesh.page.getByRole('status').getByRole('button', { name: 'Resume' }).click()
+  await sesh.waitForScreen(seshId, 'earlier: keep the refund')
+  await expect(sesh.activeEntry(seshId)).toHaveAttribute('data-state', 'running')
+  await expect(sesh.page.getByRole('status')).toHaveCount(0)
+  // A terminal's tab closes when its shell ends, so the tab shows the shell still runs.
+  await expect(sesh.tabRow().getByRole('tab')).toHaveText(['Claude', 'Terminal 1'])
+})
+
 test('closing a sesh asks once when a command runs in a terminal', async ({ sesh, dirs }) => {
   const seshId = await sesh.startSesh(folder(dirs, 'support'))
   await sesh.enter('/exit')

@@ -855,6 +855,79 @@ describe('SeshManager reopening and adopting', () => {
   })
 })
 
+describe('SeshManager resuming an ended conversation', () => {
+  function endedSesh(fixture: Setup): { seshId: string; conversationId: string } {
+    const seshId = started(fixture.manager.start(fixture.folder))
+    const conversationId = fixture.store.get(seshId)?.conversationId ?? 'missing'
+    fixture.terminals.exit(seshId, { exitCode: 0 })
+    fixture.conversations.saved.add(conversationId)
+    return { seshId, conversationId }
+  }
+
+  it('resumes it in place, keeping the other tabs, and counts the new run', async () => {
+    const fixture = setup()
+    const seshId = started(fixture.manager.start(fixture.folder))
+    const terminal = fixture.manager.openTerminal(seshId)
+    const file = fixture.manager.openMarkdown(seshId, path.join(fixture.folder, 'plan.md'))
+    const conversationId = fixture.store.get(seshId)?.conversationId ?? 'missing'
+    fixture.terminals.exit(seshId, { exitCode: 0 })
+    fixture.conversations.saved.add(conversationId)
+    fixture.terminals.started.clear()
+
+    expect(await fixture.manager.resume(seshId)).toBeNull()
+    expect(fixture.terminals.started.get(seshId)?.command.args).toEqual(
+      expect.arrayContaining(['--resume', conversationId]),
+    )
+    expect(fixture.terminals.closed).toEqual([])
+    expect(fixture.manager.list()[0]).toMatchObject({
+      status: { state: 'running' },
+      terminals: [{ id: terminal }],
+      markdown: [{ id: file }],
+      shownTabId: file,
+      conversationRun: 1,
+    })
+    expect(fixture.manager.openTerminal(seshId)).toBe(`${seshId}/t2`)
+  })
+
+  it('starts the conversation afresh under the same id when the agent does not keep it', async () => {
+    const fixture = setup()
+    const { seshId, conversationId } = endedSesh(fixture)
+    fixture.conversations.saved.clear()
+    expect(await fixture.manager.resume(seshId)).toBeNull()
+    expect(fixture.terminals.started.get(seshId)?.command.args).toEqual(
+      expect.arrayContaining(['--session-id', conversationId]),
+    )
+  })
+
+  it('says when the conversation runs outside sesh, leaving the sesh ended', async () => {
+    const fixture = setup()
+    const { seshId, conversationId } = endedSesh(fixture)
+    fixture.conversations.runningElsewhere.add(conversationId)
+    fixture.terminals.started.clear()
+    expect(await fixture.manager.resume(seshId)).toMatch(/outside sesh/)
+    expect(fixture.terminals.started.size).toBe(0)
+    expect(fixture.manager.statusOf(seshId)).toMatchObject({ state: 'ended' })
+  })
+
+  it('says when the agent cannot start, keeping the sesh open and able to open pages', async () => {
+    const fixture = setup()
+    const { seshId } = endedSesh(fixture)
+    const terminal = fixture.manager.openTerminal(seshId)
+    fixture.terminals.failNextStart = new Error('no pty')
+    expect(await fixture.manager.resume(seshId)).toMatch(/no pty/)
+    expect(fixture.released).toEqual([])
+    expect(fixture.manager.list()[0]).toMatchObject({ status: { state: 'ended' }, terminals: [{ id: terminal }] })
+  })
+
+  it('leaves a running sesh as it is', async () => {
+    const fixture = setup()
+    const seshId = started(fixture.manager.start(fixture.folder))
+    fixture.terminals.started.clear()
+    expect(await fixture.manager.resume(seshId)).toBeNull()
+    expect(fixture.terminals.started.size).toBe(0)
+  })
+})
+
 describe('SeshManager colours and panel', () => {
   const colourOf = (fixture: Setup, seshId: string): number | undefined => fixture.store.get(seshId)?.colour
 
@@ -966,6 +1039,28 @@ describe('SeshManager restoring', () => {
     expect(fixture.manager.statusOf(a.id)).toEqual({ state: 'ended', exitCode: 0, unexpected: false, restored: {} })
     expect(fixture.terminals.started.size).toBe(0)
     expect(fixture.manager.toSave()).toEqual([expect.objectContaining({ id: a.id, ended: true, terminals: [] })])
+  })
+
+  it('counts a new run when trying again, so a floating conversation window attaches afresh', async () => {
+    const fixture = setup()
+    const seshId = started(fixture.manager.start(fixture.folder))
+    fixture.conversations.saved.add(fixture.store.get(seshId)?.conversationId ?? 'missing')
+    fixture.terminals.exit(seshId, { exitCode: -1, stopped: true })
+    expect(fixture.manager.statusOf(seshId)).toMatchObject({ restored: { problem: expect.any(String) as string } })
+    await fixture.manager.retry(seshId)
+    expect(fixture.manager.list()[0]).toMatchObject({ status: { state: 'running' }, conversationRun: 1 })
+  })
+
+  it('resumes a conversation that had ended before the restart', async () => {
+    const fixture = setup()
+    const [a] = leftOpen(fixture, 1)
+    await fixture.manager.restore([saved(a, { ended: true })])
+    fixture.conversations.saved.add(a.conversationId)
+    expect(await fixture.manager.resume(a.id)).toBeNull()
+    expect(fixture.manager.statusOf(a.id)).toEqual({ state: 'running' })
+    expect(fixture.terminals.started.get(a.id)?.command.args).toEqual(
+      expect.arrayContaining(['--resume', a.conversationId]),
+    )
   })
 
   it('says a kept conversation that is gone cannot be resumed, and starts nothing', async () => {

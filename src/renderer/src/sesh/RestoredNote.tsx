@@ -1,11 +1,14 @@
 import { CircleAlert, CircleStop, RotateCw, X } from 'lucide-react'
+import { useState } from 'react'
 import type { ConversationStatus } from '../../../shared/sesh'
 import { Button } from '../components/Button'
+import { ResumeButton } from './ResumeButton'
 import styles from './RestoredNote.module.css'
 
 type RestoredStatus = Extract<ConversationStatus, { state: 'ended' }> & { restored: { problem?: string } }
 
 interface RestoredNoteProps {
+  seshId: string
   status: RestoredStatus
   /** What the close button's tooltip says, with the shortcut where there is one. */
   closeTooltip: string
@@ -17,8 +20,9 @@ interface RestoredNoteProps {
  * Takes the place of the conversation's screen in a sesh brought back without running its conversation: says why, and
  * offers to try again when something was wrong, or to close the sesh.
  */
-export function RestoredNote({ status, closeTooltip, onRetry, onClose }: RestoredNoteProps) {
+export function RestoredNote({ seshId, status, closeTooltip, onRetry, onClose }: RestoredNoteProps) {
   const { problem } = status.restored
+  const [resumeProblem, setResumeProblem] = useState<string>()
   return (
     <div className={styles.note} role="status" data-testid="restored-note">
       {problem === undefined ? (
@@ -26,9 +30,10 @@ export function RestoredNote({ status, closeTooltip, onRetry, onClose }: Restore
           <CircleStop size={28} aria-hidden />
           <h2 className={styles.title}>This conversation had ended</h2>
           <p className={styles.text}>
-            It had ended before sesh last closed, so nothing was started again. The conversation is kept: close this
-            sesh and open it from the session list to carry on.
+            It had ended before sesh last closed, so nothing was started again. The conversation is kept: resume it to
+            carry on.
           </p>
+          {resumeProblem && <p className={styles.text}>sesh could not resume the conversation: {resumeProblem}</p>}
         </>
       ) : (
         <>
@@ -38,6 +43,7 @@ export function RestoredNote({ status, closeTooltip, onRetry, onClose }: Restore
         </>
       )}
       <div className={styles.actions}>
+        {problem === undefined && <ResumeButton seshId={seshId} onProblem={setResumeProblem} />}
         {problem !== undefined && (
           <Button
             icon={RotateCw}

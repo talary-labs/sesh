@@ -75,6 +75,7 @@ export function SeshView({
             >
               {tabId === sesh.id && isRestoredStatus(status) ? (
                 <RestoredNote
+                  seshId={sesh.id}
                   status={status}
                   closeTooltip={`Close this sesh (${shortcutKey('close-sesh')})`}
                   onRetry={() => retryRestore(sesh.id)}
@@ -86,6 +87,8 @@ export function SeshView({
                 <MarkdownView tabId={tabId} focused={takesKeyboard && tabId === shownTabId} />
               ) : (
                 <TerminalView
+                  // A conversation started again is a new process, so its view attaches afresh.
+                  key={tabId === sesh.id ? (openSesh.conversationRun ?? 0) : undefined}
                   tabId={tabId}
                   focused={takesKeyboard && tabId === shownTabId}
                   fontFamily={settings.fontFamily}
@@ -97,7 +100,12 @@ export function SeshView({
         </div>
       </div>
       {status.state === 'ended' && !isRestoredStatus(status) && (
-        <EndedNote status={status} closeTooltip={`Close this sesh (${shortcutKey('close-sesh')})`} onClose={onClose} />
+        <EndedNote
+          seshId={sesh.id}
+          status={status}
+          closeTooltip={`Close this sesh (${shortcutKey('close-sesh')})`}
+          onClose={onClose}
+        />
       )}
     </section>
   )

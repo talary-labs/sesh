@@ -39,6 +39,7 @@ const api: SeshApi = {
     busyTerminals: (seshId) => invoke('seshes:busy-terminals', seshId),
     shown: () => invoke('seshes:shown'),
     retry: (seshId) => invoke('seshes:retry', seshId),
+    resume: (seshId) => invoke('seshes:resume', seshId),
     onChanged: (listener) => on('seshes:changed', listener),
     onShowRequested: (listener) => on('seshes:show-requested', listener),
   },

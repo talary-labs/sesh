@@ -364,6 +364,11 @@ The owner's requests while using sesh day to day, newest last. Each is discussed
     page to the bookmarks, the agent could not. Now `sesh-open --suggest-bookmark "<name>" <address>` shows the
     bookmark in the sesh's offer bar; the owner reviews and saves it in the bookmark form, or says no. The agent still
     cannot save, change or delete a bookmark, and a name already in use or an address with a token is refused.
+39. **Resume a conversation after quitting it** (2026-12-04, done in `resume-ended-conversation`). Quitting Claude
+    Code in a sesh, for example to restart it for an update, left only Close sesh. The ended note now has Resume, which
+    starts the same conversation again in place and keeps the sesh's other terminals and files. A floating window and a
+    sesh restored with an ended conversation offer it too.
+
 ## Ideas, not planned yet
 
 - **A slower close test** (2026-11-17). `active-seshes.spec.ts` "closing sesh and stopping the seshes" went from 3.5 s

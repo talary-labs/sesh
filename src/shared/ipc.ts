@@ -72,6 +72,8 @@ export interface InvokeChannels {
   'seshes:shown': { args: []; result: string | null }
   /** Tries again to bring back an open sesh that could not be restored. */
   'seshes:retry': { args: [seshId: string]; result: void }
+  /** Resolves to why the conversation could not start again, or null. */
+  'seshes:resume': { args: [seshId: string]; result: string | null }
   /** Floats a tab of an open sesh in a window of its own, or docks it back when it floats. */
   'floating:toggle': { args: [tabId: string]; result: void }
   /** Docks a floating tab back into the main window. */
@@ -293,6 +295,7 @@ export interface SeshApi {
     busyTerminals: Invoke<'seshes:busy-terminals'>
     shown: Invoke<'seshes:shown'>
     retry: Invoke<'seshes:retry'>
+    resume: Invoke<'seshes:resume'>
     onChanged: On<'seshes:changed'>
     onShowRequested: On<'seshes:show-requested'>
   }

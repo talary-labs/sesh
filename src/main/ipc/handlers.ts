@@ -227,6 +227,7 @@ function invokeHandlers({
     },
     'seshes:shown': async () => (await shownSeshId()) ?? null,
     'seshes:retry': (_event, seshId) => seshes.retry(openSeshId(seshId)),
+    'seshes:resume': (_event, seshId) => seshes.resume(openSeshId(seshId)),
     'floating:toggle': (_event, tabId) => windows.toggleFloating(openTabId(tabId)),
     'floating:dock': (_event, tabId) => windows.dock(text(tabId, 'tabId', MAX_ID_LENGTH)),
     'floating:list': () => windows.floatingTabIds(),

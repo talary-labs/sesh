@@ -139,6 +139,11 @@ test('an ended sesh can float, and a conversation that ends while floating says 
   await expect(endingPage.getByRole('status')).toContainText('Conversation ended')
   await expect(sesh.activeEntry(ending)).toHaveAttribute('data-state', 'ended')
   await expect(sesh.activeEntry(ending)).toHaveAttribute('data-floating', 'true')
+
+  await endingPage.getByRole('status').getByRole('button', { name: 'Resume' }).click()
+  await expect(sesh.activeEntry(ending)).toHaveAttribute('data-state', 'running')
+  await expect(endingPage.getByRole('status')).toHaveCount(0)
+  await sesh.waitForScreen(ending, '> ')
 })
 
 test(

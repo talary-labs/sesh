@@ -248,8 +248,13 @@ export function registerLinuxHost(options: RegisterOptions): HostProblem {
 
 /** sesh's executable for the host to run: the AppImage itself when sesh runs from one, as its mount goes with sesh. */
 export function executableOf(runtime: CommandRuntime, env: NodeJS.ProcessEnv): string {
+  return lastingExecutable(runtime.execPath, env)
+}
+
+/** The executable that starts sesh after this process ends: the AppImage when sesh runs from one, else `execPath`. */
+export function lastingExecutable(execPath: string, env: NodeJS.ProcessEnv): string {
   const appImage = env.APPIMAGE
-  return appImage && path.isAbsolute(appImage) ? appImage : runtime.execPath
+  return appImage && path.isAbsolute(appImage) ? appImage : execPath
 }
 
 /** The user's config folder: `XDG_CONFIG_HOME` when it is an absolute path, else `~/.config`. */

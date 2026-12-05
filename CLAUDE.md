@@ -40,7 +40,9 @@ Features are built one OpenSpec change at a time, from the top of `docs/ideas.md
    squash merge into `main` locally (`git merge --squash`), one commit named after the change, then push `main` and
    delete the branch.
 
-No pull requests. Do not open one.
+Feature branches are the convention: main is not protected, so nothing enforces it. A pull request is allowed but not
+needed. Every push to main runs the checks on GitHub and, when they pass, publishes a release (see
+`docs/development.md`). Never mention AI tools in commit messages.
 
 Throwaway experiments (such as the P0 sign-in test) live on a `spike/<name>` branch, are never merged, and their
 results are written into `docs/ideas.md`.

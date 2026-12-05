@@ -73,10 +73,25 @@ After a run, `npm run test:e2e:timings` prints the total time and the slowest te
 waits in `e2e/`, and compares the run with `e2e/timings-baseline.json`, the last full run merged to main.
 `-- --save-baseline` makes the run the new baseline and adds a line to `e2e/timings-history.md`.
 
+## Packaging and releases
+
+`npx electron-builder --win --dir` (after `npm run build`) packages sesh into `dist/win-unpacked/`;
+`electron-builder.yml` holds the settings. Do not start the packaged app on a machine where sesh is in daily use: it
+shares sesh's data folder.
+
+GitHub Actions run two workflows from `.github/workflows/`:
+
+- `ci.yml`, on every push to main and every pull request: typecheck, lint, unit tests and build, on Windows and Linux.
+  On main it then packages the Windows installer and the Linux AppImage, starts the unpacked app of each
+  package once with `e2e/start-a-sesh.spec.ts` (on Linux the files inside the AppImage, not the AppImage itself), and publishes a release numbered `0.1.<commits on main>` with both and the extension zip.
+- `nightly.yml`, at 02:00 UTC: the end-to-end tests on Windows and Linux, skipped when main has not changed since the
+  last nightly run that passed. Run it by hand from the Actions tab to test now.
+
 ## Environment variables
 
 | Variable | Use |
 | --- | --- |
+| `SESH_E2E_APP` | A packaged sesh for the end-to-end tests to start instead of the build in `out/` |
 | `SESH_USER_DATA` | Folder for sesh's own data (seshes, settings, the list's layout and its index of conversations) instead of the usual one |
 | `SESH_CLAUDE_PATH` | Full path of the agent program to start, ahead of the setting and the search |
 | `CLAUDE_CONFIG_DIR` | Claude Code's data folder. sesh lists the conversations in its `projects` folder and never changes them. Defaults to `~/.claude` |

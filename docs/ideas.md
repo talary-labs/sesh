@@ -368,6 +368,10 @@ The owner's requests while using sesh day to day, newest last. Each is discussed
     Code in a sesh, for example to restart it for an update, left only Close sesh. The ended note now has Resume, which
     starts the same conversation again in place and keeps the sesh's other terminals and files. A floating window and a
     sesh restored with an ended conversation offer it too.
+40. **Install from GitHub releases** (2026-12-05, done in `github-releases`). Installing meant cloning and building.
+    GitHub Actions now check every push to main on Windows and Linux, and publish a release with a Windows installer,
+    a Linux AppImage and the browser extension zip. The end-to-end tests run nightly when main changed. Branch
+    protection needs a paid plan, so feature branches stay a convention.
 
 ## Ideas, not planned yet
 

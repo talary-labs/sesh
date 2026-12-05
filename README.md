@@ -9,23 +9,29 @@ does when its task needs it.
 
 Status: early, in daily use by its owner on Windows. Linux works; macOS comes later.
 
-## Install on Windows
+## Install
 
-You need:
+You need [Claude Code](https://docs.claude.com/en/docs/claude-code), installed. Run `claude` once in a terminal to sign
+in.
 
-- [Git](https://git-scm.com) and [Node.js 24 LTS](https://nodejs.org).
-- [Claude Code](https://docs.claude.com/en/docs/claude-code), installed. Run `claude` once in a terminal to sign in.
+Download sesh from the newest release on the repository's
+[Releases page](https://github.com/talary-labs/sesh/releases). You need read access to the repository and to be signed
+in to GitHub.
 
-Then, in a terminal:
+### Windows
 
-```powershell
-git clone https://github.com/talary-labs/sesh.git
-cd sesh
-npm run install:windows
-```
+1. Download `sesh-<version>-win-x64.exe` and run it.
+2. Windows may say it protected your PC, because the installer is not signed. Click More info, then Run anyway.
+3. Start sesh from the Start menu. Windows shows sesh's notifications only when sesh starts from there.
 
-This installs the packages, builds sesh and adds "sesh" to the Start menu. Start sesh from the Start menu. Windows
-shows sesh's notifications only when sesh starts from there.
+### Linux
+
+1. Download `sesh-<version>-linux-x86_64.AppImage`.
+2. Make it runnable with `chmod +x sesh-*.AppImage`, then run it. Some systems need FUSE 2 first (`libfuse2` on
+   Debian and Ubuntu).
+3. On Ubuntu 24.04 and later, sesh may stop at once with a message about the SUID sandbox helper. The system blocks
+   the sandbox an AppImage uses. Start it with `--no-sandbox`, which turns off Chromium's sandbox for sesh's own
+   windows, or install from source instead.
 
 ### Open web pages in sesh's tab groups (optional)
 
@@ -36,18 +42,33 @@ sesh opens pages in Edge or Chrome. With sesh's browser extension, each sesh's p
    it off, the browser turns the extension off.
 3. Click Load unpacked. Paste the path into the folder box and click Select Folder.
 
-Within a few seconds Settings says Connected.
+Within a few seconds Settings says Connected. Each release also has the extension as a zip, `sesh-tabs-<version>.zip`
+(the extension's own version), for a browser store upload.
 
 ### Update
 
 1. Right-click the sesh icon by the clock and pick "Quit sesh (stop all seshes)".
-2. In the sesh folder, run `git pull`, then `npm run install:windows`.
+2. Download the newest release and install it as above. Your seshes and settings stay.
 3. Start sesh from the Start menu.
 4. In `edge://extensions`, click Reload on the sesh extension.
 
-## Run from source
+## Install from source
 
-To work on sesh, or on Linux:
+To work on sesh, install it from a clone. You need [Git](https://git-scm.com) and
+[Node.js 24 LTS](https://nodejs.org).
+
+On Windows, for daily use from the clone:
+
+```powershell
+git clone https://github.com/talary-labs/sesh.git
+cd sesh
+npm run install:windows
+```
+
+This installs the packages, builds sesh and adds "sesh" to the Start menu, in place of an installed release. To update,
+quit sesh from the icon by the clock, run `git pull`, then run `npm run install:windows` again.
+
+To run with live reload, on Windows or Linux:
 
 ```sh
 npm install

@@ -1,0 +1,28 @@
+# Packages the built app (npm run build) into the Windows installer and the Linux AppImage.
+appId: sesh.app
+productName: sesh
+artifactName: sesh-${version}-${os}-${arch}.${ext}
+directories:
+  output: dist
+files:
+  - out/**
+  - resources/**
+  - package.json
+# Unpacked, so the browser extension is a real folder for Load unpacked, and the helper scripts that the browsers and
+# the agent start run from real files.
+asar: false
+# The native modules use Node-API, so the builds npm installed already work in Electron.
+npmRebuild: false
+publish: null
+win:
+  target: nsis
+  icon: resources/icon.ico
+nsis:
+  oneClick: true
+  perMachine: false
+  shortcutName: sesh
+  createDesktopShortcut: false
+linux:
+  target: AppImage
+  icon: resources/icon.png
+  category: Development

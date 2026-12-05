@@ -927,8 +927,10 @@ export async function launchSesh(
   const env = Object.fromEntries(
     Object.entries(process.env).filter((entry): entry is [string, string] => entry[1] !== undefined),
   )
+  const packaged = process.env.SESH_E2E_APP
   const app = await electron.launch({
-    args: [path.join(ROOT, 'out', 'main', 'index.js')],
+    // SESH_E2E_APP names a packaged sesh to test as people install it, instead of the build in out/.
+    ...(packaged ? { executablePath: packaged, args: [] } : { args: [path.join(ROOT, 'out', 'main', 'index.js')] }),
     env: {
       ...env,
       SESH_USER_DATA: dirs.userData,

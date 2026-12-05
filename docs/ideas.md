@@ -377,8 +377,8 @@ The owner's requests while using sesh day to day, newest last. Each is discussed
     new file over the old one. GitHub's test machines showed it. sesh now also tells the files apart by identity.
 42. **The packaged app does not close under the end-to-end harness** (2026-12-05, to do). Started from the package
     (`SESH_E2E_APP`), a test that starts a sesh passes, but the app's close event never comes when the test ends, on
-    Windows and Linux, so teardown times out. In Windows Sandbox a packaged launch could also take over 30 s. Until it is
-    found, the release check runs only the two start-a-sesh tests that start no sesh. Find out whether quitting the
+    Windows and Linux, so teardown times out. On Windows a later packaged launch in the same run can also take over 30 s,
+    in Windows Sandbox and on GitHub. Until it is found, the release check runs only the first start-a-sesh test. Find out whether quitting the
     installed sesh is affected too, then run the whole start-a-sesh spec against the package again.
 
 ## Ideas, not planned yet

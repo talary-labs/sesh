@@ -33,6 +33,14 @@ describe('host files', () => {
     expect(outsideProfile('C:\\Users\\other\\sesh', 'C:\\Users\\me')).toBe(true)
   })
 
+  it.runIf(process.platform === 'win32')('reads short folder names as the full ones they stand for', () => {
+    const full = (folder: string) => folder.replace('C:\\Users\\RUNNER~1', 'C:\\Users\\runneradmin')
+    expect(outsideProfile('C:\\Users\\RUNNER~1\\AppData\\Local\\Temp\\sesh', 'C:\\Users\\runneradmin', full)).toBe(
+      false,
+    )
+    expect(outsideProfile('D:\\shared\\sesh', 'C:\\Users\\runneradmin', full)).toBe(true)
+  })
+
   it('writes and reads what the host says about itself, and refuses anything else', () => {
     const userData = tempDir()
     mkdirSync(hostDir(userData), { recursive: true })

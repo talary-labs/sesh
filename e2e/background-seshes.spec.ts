@@ -30,7 +30,7 @@ test('Quit from the tray stops the seshes and closes sesh, and they come back re
   await sesh.enter('to resume')
   await sesh.waitForScreen(seshId, 'You said: to resume')
   const conversationId = sesh.record(seshId)?.conversationId ?? 'missing'
-  const closed = sesh.app.waitForEvent('close')
+  const closed = sesh.whenEnded()
   await chooseTrayItem(dirs, 'quit')
   await closed
 

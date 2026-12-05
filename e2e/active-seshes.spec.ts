@@ -282,7 +282,7 @@ test('closing sesh with two running conversations asks once; keeping them, remem
 
   const next = await launchSesh(dirs)
   await expect(next.activeEntries()).toHaveCount(2)
-  const closedAgain = next.app.waitForEvent('close')
+  const closedAgain = next.whenEnded()
   await next.closeMainWindow()
   await closedAgain
   expect(await hostTerminals(dirs)).toHaveLength(2)
@@ -310,14 +310,14 @@ test('closing sesh with nothing running does not ask', async ({ dirs }) => {
   const seshId = await sesh.startSesh(folder(dirs, 'done'))
   await sesh.enter('/exit')
   await expect(sesh.activeEntry(seshId)).toHaveAttribute('data-state', 'ended')
-  const closed = sesh.app.waitForEvent('close')
+  const closed = sesh.whenEnded()
   await sesh.app.evaluate(({ BrowserWindow }) => BrowserWindow.getAllWindows()[0]?.close())
   await closed
 })
 
 test('quitting from outside, as at system shutdown, does not wait for an answer', async ({ sesh, dirs }) => {
   await sesh.startSesh(folder(dirs, 'one'))
-  const closed = sesh.app.waitForEvent('close')
+  const closed = sesh.whenEnded()
   await sesh.app.evaluate(({ app }) => app.quit())
   await closed
 })

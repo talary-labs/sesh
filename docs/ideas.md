@@ -375,11 +375,19 @@ The owner's requests while using sesh day to day, newest last. Each is discussed
 41. **A same-size save could be missed** (2026-12-05, a fix without an OpenSpec change, as the spec already asks for
     it). A Markdown tab missed a save that kept the size and landed within the same moment, such as an editor renaming a
     new file over the old one. GitHub's test machines showed it. sesh now also tells the files apart by identity.
-42. **The packaged app does not close under the end-to-end harness** (2026-12-05, to do). Started from the package
-    (`SESH_E2E_APP`), a test that starts a sesh passes, but the app's close event never comes when the test ends, on
-    Windows and Linux, so teardown times out. On Windows a later packaged launch in the same run can also take over 30 s,
-    in Windows Sandbox and on GitHub. Until it is found, the release check runs only the first start-a-sesh test. Find out whether quitting the
-    installed sesh is affected too, then run the whole start-a-sesh spec against the package again.
+42. **Tests failed on GitHub's machines, packaged or not** (2026-12-05, fixed in `short-path-profile`). Three causes,
+    none in the package itself:
+    - On Windows, sesh warned that its data was outside the user profile, because the test folders use a short name
+      (`RUNNER~1`) and the profile a long one. The warning covered the buttons, so clicks waited. sesh now compares the
+      full names. The same warning could show for a user whose temp or data path has short names.
+    - On Linux, the host and its agents keep extra channels Playwright opens to sesh, so Playwright's close event waits
+      for them. The tests now wait for sesh's own process to end, and end it at once on Linux as on Windows.
+    - The fake agent gave up when a hook ended before reading its input. It now accepts that, as Claude Code does.
+
+43. **The rest of the end-to-end suite on GitHub** (2026-12-05, to do). With 42 fixed, 190 of 198 pass on Windows
+    and 189 of 198 on Linux; all 198 pass in Windows Sandbox. Windows fails restore, host, one extension and one
+    floating paste test; Linux fails two floating, one Markdown, two pinned-folder and one paste test. Find each cause,
+    so the nightly run is green.
 
 ## Ideas, not planned yet
 

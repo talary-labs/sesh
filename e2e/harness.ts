@@ -102,6 +102,17 @@ export class SeshApp {
     private readonly launchOptions: LaunchOptions = { claudePath: FAKE_AGENT, extraEnv: {} },
   ) {
     app.on('close', () => (this.ended = true))
+    app.process().once('exit', () => (this.ended = true))
+  }
+
+  /**
+   * Resolves once sesh's own process has ended. Playwright's close event can come much later: on Linux the host and its
+   * agents, which outlive sesh by design, keep the extra channels Playwright opened to sesh.
+   */
+  whenEnded(): Promise<void> {
+    const child = this.app.process()
+    if (child.exitCode !== null || child.signalCode !== null) return Promise.resolve()
+    return new Promise((resolve) => child.once('exit', () => resolve()))
   }
 
   /**
@@ -457,7 +468,7 @@ export class SeshApp {
 
   /** Clicks a button that closes sesh, and waits until it has closed. */
   async clickToQuit(button: Locator): Promise<void> {
-    const closed = this.app.waitForEvent('close')
+    const closed = this.whenEnded()
     // The window can close before the click reports back; the close event is what counts.
     button.click().catch(() => undefined)
     await closed
@@ -465,7 +476,7 @@ export class SeshApp {
 
   /** Quits without the running-conversations question, as after confirming it. */
   async quit(): Promise<void> {
-    const closed = this.app.waitForEvent('close')
+    const closed = this.whenEnded()
     // The window can close before the evaluation reports back; the close event is what counts.
     this.page.evaluate(() => void window.sesh.app.quit()).catch(() => undefined)
     await closed
@@ -482,12 +493,14 @@ export class SeshApp {
       return
     }
     const pid = this.app.process().pid
-    const closed = this.app.waitForEvent('close')
+    const closed = this.whenEnded()
     if (process.platform === 'win32') {
       // Ends the agents and shells in sesh's terminals too, so none outlive the test or hold its folders open.
       if (pid !== undefined) spawnSync('taskkill', ['/T', '/F', '/PID', String(pid)], { stdio: 'ignore' })
-    } else {
-      await this.app.close()
+    } else if (pid !== undefined) {
+      // Playwright starts sesh as the leader of its own process group: this ends sesh and its Chromium processes. The host
+      // and anything else started detached are in groups of their own.
+      process.kill(-pid, 'SIGKILL')
     }
     await closed
     if (host) killHost(this.dirs)
@@ -919,6 +932,16 @@ export function writeFavourites(dirs: TestDirs, roots: object, browser = 'edge')
   return file
 }
 
+/**
+ * Keeps a packaged sesh drawing while its window is behind others. Playwright gives a development build these switches
+ * through its own loader, which a packaged app does not run; without them a click can wait forever for a frame.
+ */
+const PACKAGED_SWITCHES = [
+  '--disable-renderer-backgrounding',
+  '--disable-backgrounding-occluded-windows',
+  '--disable-background-timer-throttling',
+]
+
 export async function launchSesh(
   dirs: TestDirs,
   claudePath = FAKE_AGENT,
@@ -930,7 +953,9 @@ export async function launchSesh(
   const packaged = process.env.SESH_E2E_APP
   const app = await electron.launch({
     // SESH_E2E_APP names a packaged sesh to test as people install it, instead of the build in out/.
-    ...(packaged ? { executablePath: packaged, args: [] } : { args: [path.join(ROOT, 'out', 'main', 'index.js')] }),
+    ...(packaged
+      ? { executablePath: packaged, args: PACKAGED_SWITCHES }
+      : { args: [path.join(ROOT, 'out', 'main', 'index.js')] }),
     env: {
       ...env,
       SESH_USER_DATA: dirs.userData,

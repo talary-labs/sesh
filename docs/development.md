@@ -83,7 +83,7 @@ GitHub Actions run two workflows from `.github/workflows/`:
 
 - `ci.yml`, on every push to main and every pull request: typecheck, lint, unit tests and build, on Windows and Linux.
   On main it then packages the Windows installer and the Linux AppImage, starts the unpacked app of each
-  package once with the first test of `e2e/start-a-sesh.spec.ts` (on Linux the files inside the AppImage, not the AppImage itself), and publishes a release numbered `0.1.<commits on main>` with both and the extension zip.
+  package once with `e2e/start-a-sesh.spec.ts` (on Linux the files inside the AppImage, not the AppImage itself), and publishes a release numbered `0.1.<commits on main>` with both and the extension zip.
 - `nightly.yml`, at 02:00 UTC: the end-to-end tests on Windows and Linux, skipped when main has not changed since the
   last nightly run that passed. Run it by hand from the Actions tab to test now.
 

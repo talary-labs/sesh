@@ -386,7 +386,7 @@ test('closing sesh, with keeping seshes remembered, closes floating windows with
   await sesh.floatingPage(floatingId)
   const dockedId = await sesh.startSesh(folder(dirs, 'docked'))
 
-  const closed = sesh.app.waitForEvent('close')
+  const closed = sesh.whenEnded()
   await sesh.closeMainWindow()
   await closed
   expect((await hostTerminals(dirs)).map(({ tabId }) => tabId).sort()).toEqual([floatingId, dockedId].sort())
@@ -398,7 +398,7 @@ test('closing the main window with nothing running closes floating windows too',
   await expect(sesh.activeEntry(seshId)).toHaveAttribute('data-state', 'ended')
   await sesh.floatButton(seshId).click()
   await sesh.floatingPage(seshId)
-  const closed = sesh.app.waitForEvent('close')
+  const closed = sesh.whenEnded()
   await sesh.closeMainWindow()
   await closed
 })

@@ -115,10 +115,21 @@ function runHooks(event, fields) {
   })
   for (const group of settings.hooks?.[event] ?? []) {
     for (const hook of group.hooks ?? []) {
-      const output = execFileSync(hookShell(), ['-c', hook.command], { input, encoding: 'utf8' })
+      const output = runHook(hook.command, input)
       if (output.trim()) log({ type: 'context', text: output })
     }
   }
+}
+
+/**
+ * A hook's output. A hook that ends before reading its input is fine, as with Claude Code, though writing the input
+ * then fails with EPIPE.
+ */
+function runHook(command, input) {
+  const run = spawnSync(hookShell(), ['-c', command], { input, encoding: 'utf8' })
+  if (run.error && run.error.code !== 'EPIPE') throw run.error
+  if (run.status !== 0) throw new Error(`hook failed with ${run.status ?? run.signal}: ${run.stderr}`)
+  return run.stdout ?? ''
 }
 
 // Claude Code runs hooks and commands in Git Bash on Windows, not in whatever `bash` comes first on PATH (often WSL's).

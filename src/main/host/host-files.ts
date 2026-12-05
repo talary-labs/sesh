@@ -1,5 +1,5 @@
 import { createHash } from 'node:crypto'
-import { chmodSync, mkdirSync, readFileSync, renameSync, writeFileSync } from 'node:fs'
+import { chmodSync, mkdirSync, readFileSync, realpathSync, renameSync, writeFileSync } from 'node:fs'
 import { homedir } from 'node:os'
 import path from 'node:path'
 import { isRecord } from '../persistence/json-file'
@@ -41,10 +41,19 @@ export function makeHostDir(userData: string): string {
 }
 
 /** Whether the user data folder is outside the user's profile on Windows, where its files may not be private. */
-export function outsideProfile(userData: string, home: string = homedir()): boolean {
+export function outsideProfile(userData: string, home: string = homedir(), fullPath = fullPathOf): boolean {
   if (process.platform !== 'win32') return false
-  const relative = path.relative(home.toLowerCase(), path.resolve(userData).toLowerCase())
+  const relative = path.relative(fullPath(home).toLowerCase(), fullPath(path.resolve(userData)).toLowerCase())
   return relative.startsWith('..') || path.isAbsolute(relative)
+}
+
+/** A folder's path with short 8.3 names, such as `RUNNER~1`, spelled out; the path as given when it cannot be read. */
+function fullPathOf(folder: string): string {
+  try {
+    return realpathSync.native(folder)
+  } catch {
+    return folder
+  }
 }
 
 export function hostPipePath(userData: string, platform: NodeJS.Platform = process.platform): string {

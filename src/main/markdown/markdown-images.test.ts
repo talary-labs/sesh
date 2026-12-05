@@ -60,12 +60,10 @@ describe('allowedImage and other computers', () => {
     const stat = vi.fn<ImageFiles['stat']>()
     const files: ImageFiles = { realpath, stat }
     const place = { file: path.resolve('/work/docs/plan.md'), seshFolder: path.resolve('/work') }
-    for (const source of [
-      '//host/share/a.png',
-      `${BS}${BS}host${BS}share${BS}a.png`,
-      `${BS}${BS}.${BS}pipe${BS}x.png`,
-      `/${BS}host${BS}share${BS}a.png`,
-    ]) {
+    // Off Windows a backslash is part of a file name, so the backslash forms are plain names in the folder there.
+    const windowsOnly =
+      process.platform === 'win32' ? [`${BS}${BS}host${BS}share${BS}a.png`, `${BS}${BS}.${BS}pipe${BS}x.png`] : []
+    for (const source of ['//host/share/a.png', `/${BS}host${BS}share${BS}a.png`, ...windowsOnly]) {
       expect(await allowedImage(place, source, 1000, files)).toBeUndefined()
     }
     expect(realpath).not.toHaveBeenCalled()

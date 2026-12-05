@@ -86,8 +86,8 @@ export class MarkdownFiles extends EventEmitter<{ changed: [tabId: string, conte
 }
 
 /**
- * Reads a Markdown file into what its tab shows, with a stamp of its size and time of change. 'unchanged' when the
- * stamp equals `lastStamp`.
+ * Reads a Markdown file into what its tab shows, with a stamp of which file it is, its size and its times of change.
+ * 'unchanged' when the stamp equals `lastStamp`.
  */
 export async function readMarkdown(
   filePath: string,
@@ -97,7 +97,7 @@ export async function readMarkdown(
   try {
     const info = await stat(filePath)
     if (!info.isFile()) return { content: { state: 'missing', path: filePath } }
-    const stamp = `${info.size}:${info.mtimeMs}`
+    const stamp = `${info.ino}:${info.size}:${info.mtimeMs}:${info.ctimeMs}`
     if (stamp === lastStamp) return 'unchanged'
     if (info.size > maxBytes) return { content: { state: 'too-large', path: filePath, bytes: info.size }, stamp }
     const text = (await readFile(filePath, 'utf8')).replace(BYTE_ORDER_MARK, '')

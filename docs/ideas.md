@@ -372,6 +372,9 @@ The owner's requests while using sesh day to day, newest last. Each is discussed
     GitHub Actions now check every push to main on Windows and Linux, and publish a release with a Windows installer,
     a Linux AppImage and the browser extension zip. The end-to-end tests run nightly when main changed. Branch
     protection needs a paid plan, so feature branches stay a convention.
+41. **A same-size save could be missed** (2026-12-05, a fix without an OpenSpec change, as the spec already asks for
+    it). A Markdown tab missed a save that kept the size and landed within the same moment, such as an editor renaming a
+    new file over the old one. GitHub's test machines showed it. sesh now also tells the files apart by identity.
 
 ## Ideas, not planned yet
 

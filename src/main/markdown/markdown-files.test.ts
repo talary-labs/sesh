@@ -66,6 +66,9 @@ describe('readMarkdown', () => {
   })
 })
 
+/** File watching can be slow on a busy machine, such as a shared build runner. */
+const WATCH = { timeout: 5000 }
+
 describe('MarkdownFiles', () => {
   it('reads an open tab and follows changes to its file', async () => {
     const file = path.join(tempDir(), 'plan.md')
@@ -76,8 +79,10 @@ describe('MarkdownFiles', () => {
     service.update(openWith(file))
     expect(await service.read('s/m1')).toMatchObject({ state: 'shown', path: file, text: '# One' })
     writeFileSync(file, '# Two')
-    await vi.waitFor(() =>
-      expect(changed).toHaveBeenLastCalledWith('s/m1', expect.objectContaining({ state: 'shown', text: '# Two' })),
+    await vi.waitFor(
+      () =>
+        expect(changed).toHaveBeenLastCalledWith('s/m1', expect.objectContaining({ state: 'shown', text: '# Two' })),
+      WATCH,
     )
   })
 
@@ -92,7 +97,10 @@ describe('MarkdownFiles', () => {
     await service.read('s/m1')
     writeFileSync(path.join(dir, 'plan.md.tmp'), 'new')
     renameSync(path.join(dir, 'plan.md.tmp'), file)
-    await vi.waitFor(() => expect(changed).toHaveBeenLastCalledWith('s/m1', expect.objectContaining({ text: 'new' })))
+    await vi.waitFor(
+      () => expect(changed).toHaveBeenLastCalledWith('s/m1', expect.objectContaining({ text: 'new' })),
+      WATCH,
+    )
   })
 
   it('says the file is missing when deleted, and shows it again when it comes back', async () => {
@@ -106,10 +114,13 @@ describe('MarkdownFiles', () => {
     service.update(openWith(file))
     await service.read('s/m1')
     rmSync(dir, { recursive: true })
-    await vi.waitFor(() => expect(changed).toHaveBeenLastCalledWith('s/m1', { state: 'missing', path: file }))
+    await vi.waitFor(() => expect(changed).toHaveBeenLastCalledWith('s/m1', { state: 'missing', path: file }), WATCH)
     mkdirSync(dir)
     writeFileSync(file, 'back')
-    await vi.waitFor(() => expect(changed).toHaveBeenLastCalledWith('s/m1', expect.objectContaining({ text: 'back' })))
+    await vi.waitFor(
+      () => expect(changed).toHaveBeenLastCalledWith('s/m1', expect.objectContaining({ text: 'back' })),
+      WATCH,
+    )
   })
 
   it('stops following a tab that closed', async () => {

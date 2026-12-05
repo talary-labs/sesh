@@ -69,7 +69,7 @@ describe('readMarkdown', () => {
 /** File watching can be slow on a busy machine, such as a shared build runner. */
 const WATCH = { timeout: 5000 }
 
-describe('MarkdownFiles', () => {
+describe('MarkdownFiles', { timeout: 15_000 }, () => {
   it('reads an open tab and follows changes to its file', async () => {
     const file = path.join(tempDir(), 'plan.md')
     writeFileSync(file, '# One')

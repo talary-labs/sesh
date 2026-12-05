@@ -174,6 +174,8 @@ describe.skipIf(!csc)('the native host', { timeout: 30_000 }, () => {
     // Sent before sesh listens: the host keeps the hello until it reaches sesh, and drops the rest.
     host.stdin.write(frame({ type: 'hello', version: 1, browser: 'edge', instance: 'abcdef12' }))
     host.stdin.write(frame({ type: 'tabs', windows: [{ id: 9, focused: true, tabs: [], groups: [] }] }))
+    // Time for the host to read both frames before sesh listens, even on a slow machine.
+    await new Promise((resolve) => setTimeout(resolve, 1000))
     const server = new TabsServer(pipe)
     await server.listen()
     try {

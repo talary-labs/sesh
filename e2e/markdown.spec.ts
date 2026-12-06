@@ -2,7 +2,7 @@ import { existsSync, readFileSync, renameSync, rmSync, writeFileSync } from 'nod
 import path from 'node:path'
 import type { Page } from '@playwright/test'
 import type { Workspace } from '../src/main/restore/workspace'
-import { expect, folder, isFloatingUrl, launchSesh, test, type SeshApp } from './harness'
+import { FILE_MANAGER, expect, folder, isFloatingUrl, launchSesh, test, type SeshApp } from './harness'
 
 /** A one-pixel PNG picture. */
 const PIXEL = Buffer.from(
@@ -127,7 +127,7 @@ test('a Markdown tab follows its file, says when it is gone, shows it in its fol
   await expect(shown).toContainText('Some text to read')
 
   const showInFolder = sesh.tabRow().locator(`[data-show-in-folder="${seshId}/m1"]`)
-  await expect(showInFolder).toHaveAttribute('title', `Show in File Explorer: ${plan}`)
+  await expect(showInFolder).toHaveAttribute('title', `Show in ${FILE_MANAGER}: ${plan}`)
   await showInFolder.click()
   await expect.poll(() => sesh.page.evaluate(() => window.sesh.agentRequests.testOpenedOutside())).toEqual([plan])
 

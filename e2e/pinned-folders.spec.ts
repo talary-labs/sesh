@@ -1,7 +1,7 @@
 import { mkdirSync, rmSync } from 'node:fs'
 import path from 'node:path'
 import type { Locator } from '@playwright/test'
-import { cssString, folder, launchSesh, test, expect, writeConversation, type SeshApp } from './harness'
+import { FILE_MANAGER, cssString, folder, launchSesh, test, expect, writeConversation, type SeshApp } from './harness'
 
 /** The pinned folders section, below the Active section. */
 function pinned(sesh: SeshApp) {
@@ -158,10 +158,10 @@ test('a pin lists its folder, its Conversations group lists it too and opens in 
     await expect(folderGroup.locator('[aria-pressed]')).toHaveCount(0)
 
     // Its menu, and a row's menu in Pinned, open the folder in the file manager.
-    await sesh.pickFromMenu(folderToggle, 'Open in File Explorer')
+    await sesh.pickFromMenu(folderToggle, `Open in ${FILE_MANAGER}`)
     await sesh.pickFromMenu(
       sesh.pinGroup(support).locator('button[data-conversation-id="refund"]'),
-      'Open folder in File Explorer',
+      `Open folder in ${FILE_MANAGER}`,
     )
     await expect
       .poll(() => sesh.page.evaluate(() => window.sesh.agentRequests.testOpenedOutside()))
@@ -349,7 +349,7 @@ test('marks a missing folder, offers to unpin it, and works again when the folde
   await expect(pin(sesh, drive)).toHaveAttribute('data-missing', 'true')
 
   // Opening it in the file manager says it cannot be found.
-  await sesh.pickFromMenu(pin(sesh, drive), 'Open in File Explorer')
+  await sesh.pickFromMenu(pin(sesh, drive), `Open in ${FILE_MANAGER}`)
   const notice = sesh.page.getByRole('dialog', { name: 'sesh needs you to know' })
   await expect(notice).toContainText(`sesh could not open ${drive}: the folder cannot be found`)
   await notice.getByRole('button', { name: 'OK' }).click()

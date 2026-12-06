@@ -3,6 +3,7 @@ import { useEffect, useState } from 'react'
 import { BROWSERS, type BrowserId } from '../../../shared/browsers'
 import type { ExtensionStatus } from '../../../shared/extension'
 import { ask } from '../actions'
+import { fileManagerName } from '../file-manager'
 import { useAppStore } from '../store'
 import { Button } from '../components/Button'
 import styles from './SettingsDialog.module.css'
@@ -55,7 +56,7 @@ export function ExtensionSection() {
         <Button
           icon={FolderOpen}
           label="Open folder"
-          tooltip="Open the extension's folder in File Explorer"
+          tooltip={`Open the extension's folder in ${fileManagerName(window.sesh.platform)}`}
           disabled={!status}
           onClick={() => void openFolder()}
         />

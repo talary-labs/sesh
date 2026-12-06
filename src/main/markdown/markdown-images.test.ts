@@ -60,14 +60,25 @@ describe('allowedImage and other computers', () => {
     const stat = vi.fn<ImageFiles['stat']>()
     const files: ImageFiles = { realpath, stat }
     const place = { file: path.resolve('/work/docs/plan.md'), seshFolder: path.resolve('/work') }
-    // Off Windows a backslash is part of a file name, so the backslash forms are plain names in the folder there.
-    const windowsOnly =
-      process.platform === 'win32' ? [`${BS}${BS}host${BS}share${BS}a.png`, `${BS}${BS}.${BS}pipe${BS}x.png`] : []
-    for (const source of ['//host/share/a.png', `/${BS}host${BS}share${BS}a.png`, ...windowsOnly]) {
+    const backslashed = [`${BS}${BS}host${BS}share${BS}a.png`, `${BS}${BS}.${BS}pipe${BS}x.png`]
+    const everywhere = ['//host/share/a.png', `/${BS}host${BS}share${BS}a.png`]
+    for (const source of [...everywhere, ...(process.platform === 'win32' ? backslashed : [])]) {
       expect(await allowedImage(place, source, 1000, files)).toBeUndefined()
     }
     expect(realpath).not.toHaveBeenCalled()
     expect(stat).not.toHaveBeenCalled()
+  })
+
+  it.skipIf(process.platform === 'win32')('takes a backslash as part of a file name where it is one', async () => {
+    const seen: string[] = []
+    const files: ImageFiles = {
+      realpath: (filePath) => (seen.push(filePath), Promise.resolve(filePath)),
+      stat: () => Promise.resolve({ isFile: () => true, size: 3 }),
+    }
+    const place = { file: '/work/docs/plan.md', seshFolder: '/work' }
+    const source = `${BS}${BS}host${BS}share${BS}a.png`
+    expect(await allowedImage(place, source, 1000, files)).toBe(path.join('/work/docs', source))
+    expect(seen).toContain(path.join('/work/docs', source))
   })
 
   it.skipIf(process.platform !== 'win32')('shows a picture on the share the file itself is on', async () => {

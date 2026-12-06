@@ -9,6 +9,8 @@ export default defineConfig({
   workers: Math.max(1, Math.min(4, Math.floor(availableParallelism() / 2))),
   timeout: 30_000,
   expect: { timeout: 10_000 },
+  // GitHub's machines are slow and busy: a test that fails there runs once more, and is reported as flaky if it passes.
+  retries: process.env.GITHUB_ACTIONS ? 1 : 0,
   reporter: 'list',
   use: { trace: 'retain-on-failure' },
   projects: [

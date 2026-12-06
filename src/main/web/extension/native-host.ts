@@ -3,6 +3,7 @@ import { createHash } from 'node:crypto'
 import { chmodSync, existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs'
 import { homedir } from 'node:os'
 import path from 'node:path'
+import { lastingExecutable } from '../../host/background-seshes'
 import { promisify } from 'node:util'
 import { buildLauncher, findCsc, launcherFile } from '../../agent-open/browser-launcher'
 import { shellQuote, type CommandRuntime } from '../../agent-open/command-files'
@@ -227,7 +228,10 @@ export function registerLinuxHost(options: RegisterOptions): HostProblem {
     const script = path.join(dir, 'tabs-host.js')
     writeIfChanged(script, readFileSync(options.runtime.script, 'utf8'))
     const program = path.join(dir, 'sesh-tabs-host')
-    writeIfChanged(program, linuxHostScript({ execPath: executableOf(options.runtime, env), script }, options.pipe))
+    writeIfChanged(
+      program,
+      linuxHostScript({ execPath: lastingExecutable(options.runtime.execPath, env), script }, options.pipe),
+    )
     chmodSync(program, 0o755)
     const manifest = hostManifest(program, extensionIdIn(options.extensionDir))
     const config = configHome(env, options.home ?? homedir())
@@ -244,17 +248,6 @@ export function registerLinuxHost(options: RegisterOptions): HostProblem {
   } catch (error) {
     return `its helper could not be set up (${errorMessage(error)})`
   }
-}
-
-/** sesh's executable for the host to run: the AppImage itself when sesh runs from one, as its mount goes with sesh. */
-export function executableOf(runtime: CommandRuntime, env: NodeJS.ProcessEnv): string {
-  return lastingExecutable(runtime.execPath, env)
-}
-
-/** The executable that starts sesh after this process ends: the AppImage when sesh runs from one, else `execPath`. */
-export function lastingExecutable(execPath: string, env: NodeJS.ProcessEnv): string {
-  const appImage = env.APPIMAGE
-  return appImage && path.isAbsolute(appImage) ? appImage : execPath
 }
 
 /** The user's config folder: `XDG_CONFIG_HOME` when it is an absolute path, else `~/.config`. */

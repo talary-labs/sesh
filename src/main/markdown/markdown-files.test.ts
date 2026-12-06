@@ -1,4 +1,4 @@
-import { mkdirSync, renameSync, rmSync, writeFileSync } from 'node:fs'
+import { mkdirSync, renameSync, rmSync, statSync, utimesSync, writeFileSync } from 'node:fs'
 import path from 'node:path'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { NO_BACKGROUND_WORK, type OpenSesh } from '../../shared/sesh'
@@ -61,13 +61,27 @@ describe('readMarkdown', () => {
     writeFileSync(file, 'x'.repeat(20))
     const read = await readMarkdown(file, 10)
     expect(read).toMatchObject({ content: { state: 'too-large', bytes: 20 } })
-    expect(await readMarkdown(file, 10, read === 'unchanged' ? '' : read.stamp)).toBe('unchanged')
+    expect(await readMarkdown(file, 10, read === 'unchanged' ? '' : read.seen)).toBe('unchanged')
     expect(await readMarkdown(dir, 10)).toEqual({ content: { state: 'missing', path: dir } })
   })
 })
 
 /** File watching can be slow on a busy machine, such as a shared build runner. */
 const WATCH = { timeout: 5000 }
+
+describe('readMarkdown and a file that is replaced', () => {
+  it('reads a new file of the same size and time that was renamed over the old one', async () => {
+    const file = path.join(tempDir(), 'plan.md')
+    writeFileSync(file, 'old')
+    const first = await readMarkdown(file, 1000)
+    const { atime, mtime } = statSync(file)
+    writeFileSync(`${file}.tmp`, 'new')
+    utimesSync(`${file}.tmp`, atime, mtime)
+    renameSync(`${file}.tmp`, file)
+    const again = await readMarkdown(file, 1000, first === 'unchanged' ? '' : first.seen)
+    expect(again).toMatchObject({ content: { state: 'shown', text: 'new' } })
+  })
+})
 
 describe('MarkdownFiles', { timeout: 15_000 }, () => {
   it('reads an open tab and follows changes to its file', async () => {

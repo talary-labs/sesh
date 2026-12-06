@@ -43,11 +43,21 @@ jobs:
     steps:
       - uses: actions/checkout@v4
       - uses: ./.github/actions/setup
+      # The runner's screen is 1024 by 768, smaller than any screen sesh is used on; some tests need room for windows.
+      - name: Use a larger screen (Windows)
+        if: runner.os == 'Windows'
+        shell: pwsh
+        run: Set-DisplayResolution -Width 1920 -Height 1080 -Force
       - name: Run the end-to-end tests
         shell: bash
         run: |
           if [ "$RUNNER_OS" = Linux ]; then
-            xvfb-run -a npm run test:e2e
+            # A window manager, so windows can be minimised, brought forward and given the keyboard.
+            sudo apt-get install -y --no-install-recommends openbox x11-utils > /dev/null
+            xvfb-run -a -s '-screen 0 1920x1080x24' bash -c '
+              openbox &
+              until xprop -root _NET_SUPPORTING_WM_CHECK | grep -q window; do sleep 0.1; done
+              npm run test:e2e'
           else
             npm run test:e2e
           fi

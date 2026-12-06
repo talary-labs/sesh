@@ -8,7 +8,7 @@ on:
 
 concurrency:
   group: ci-${{ github.ref }}
-  # Only pull requests: a push to main always finishes, so every commit on main gets its release.
+  # Only pull requests: a run on main always finishes. Of several pushes that wait, the newest runs next.
   cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 permissions:
@@ -39,11 +39,13 @@ jobs:
       matrix:
         include:
           - os: windows-latest
-            target: --win nsis
+            target: --win
             app: dist/win-unpacked/sesh.exe
           - os: ubuntu-latest
-            target: --linux AppImage
+            target: --linux
             app: dist/linux-unpacked/sesh
+            # A virtual screen, as the runner has none.
+            screen: xvfb-run -a
     runs-on: ${{ matrix.os }}
     steps:
       - uses: actions/checkout@v4
@@ -70,12 +72,7 @@ jobs:
         shell: bash
         env:
           SESH_E2E_APP: ${{ github.workspace }}/${{ matrix.app }}
-        run: |
-          if [ "$RUNNER_OS" = Linux ]; then
-            xvfb-run -a npx playwright test e2e/start-a-sesh.spec.ts
-          else
-            npx playwright test e2e/start-a-sesh.spec.ts
-          fi
+        run: ${{ matrix.screen }} npx playwright test e2e/start-a-sesh.spec.ts
       - name: Pack the browser extension
         if: runner.os == 'Windows'
         run: npm run extension:zip

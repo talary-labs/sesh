@@ -58,6 +58,15 @@ export function appRequest(argv: readonly string[]): AppRequest {
 }
 
 /**
+ * The executable that starts sesh after this process ends: the AppImage when sesh runs from one, as its mount goes when
+ * sesh quits, else `execPath`.
+ */
+export function lastingExecutable(execPath: string, env: NodeJS.ProcessEnv): string {
+  const appImage = env.APPIMAGE
+  return appImage && path.isAbsolute(appImage) ? appImage : execPath
+}
+
+/**
  * How to start the app again as it was started now, without one-off requests or a test's debugging switches, which
  * would claim a port or repeat the request.
  */

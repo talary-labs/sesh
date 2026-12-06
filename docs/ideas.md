@@ -374,7 +374,8 @@ The owner's requests while using sesh day to day, newest last. Each is discussed
     protection needs a paid plan, so feature branches stay a convention.
 41. **A same-size save could be missed** (2026-12-05, a fix without an OpenSpec change, as the spec already asks for
     it). A Markdown tab missed a save that kept the size and landed within the same moment, such as an editor renaming a
-    new file over the old one. GitHub's test machines showed it. sesh now also tells the files apart by identity.
+    new file over the old one. GitHub's test machines showed it. sesh now also tells the files apart by identity and time of change, and a change of a file's attributes alone
+    reloads no pictures.
 42. **Tests failed on GitHub's machines, packaged or not** (2026-12-05, fixed in `short-path-profile`). Three causes,
     none in the package itself:
     - On Windows, sesh warned that its data was outside the user profile, because the test folders use a short name
@@ -384,10 +385,17 @@ The owner's requests while using sesh day to day, newest last. Each is discussed
       for them. The tests now wait for sesh's own process to end, and end it at once on Linux as on Windows.
     - The fake agent gave up when a hook ended before reading its input. It now accepts that, as Claude Code does.
 
-43. **The rest of the end-to-end suite on GitHub** (2026-12-05, to do). With 42 fixed, 190 of 198 pass on Windows
-    and 189 of 198 on Linux; all 198 pass in Windows Sandbox. Windows fails restore, host, one extension and one
-    floating paste test; Linux fails two floating, one Markdown, two pinned-folder and one paste test. Find each cause,
-    so the nightly run is green.
+43. **The rest of the end-to-end suite on GitHub** (2026-12-06, fixed in `e2e-on-github`). The tests started sesh again
+    before the old one let go of its data folder on Windows; named File Explorer on Linux, where sesh says the file
+    manager; and the runners had no window manager (Linux) and a 1024 by 768 screen (Windows). The Settings tooltip for
+    the extension's folder named File Explorer on Linux too. Left: `browser-extension.spec.ts` "after the browser and
+    sesh restart" failed 2 times in about 170 runs on GitHub's Windows machine, early in a busy run, and never when
+    looked for. On GitHub a failed test now runs once more and is reported as flaky.
+
+44. **Test debts** (2026-12-06, to do). `native-host.test.ts` waits a fixed second so the test host has read two frames
+    before sesh listens; a signal from the host would replace it. `sesh-terminals.spec.ts` "closes an idle terminal at
+    once" takes 11 to 12 s, over the 10 s limit, as it starts three shells in turn; `restore.spec.ts` "an ended
+    conversation stays ended" is at about 10 s.
 
 ## Ideas, not planned yet
 

@@ -14,6 +14,7 @@ import path from 'node:path'
 import type { Sesh } from '../src/shared/sesh'
 import type { Workspace } from '../src/main/restore/workspace'
 import { open as openHost } from '../src/main/host/host-connection'
+import { fileManagerName } from '../src/renderer/src/file-manager'
 import { localPipePath, readHostInfo, type HostInfo } from '../src/main/host/host-files'
 import { FrameReader, frame, type ExtensionWindow, type GroupColour } from '../src/main/web/extension/protocol'
 import { parseTerminalList, type HostTerminalInfo, type TrayItem } from '../src/main/host/protocol'
@@ -92,8 +93,24 @@ interface LaunchOptions {
 /** A folder group under Conversations or Hidden, not under Pinned or Active. */
 const FOLDER_GROUP = 'section:is([data-section="folders"], [data-section="hidden"])'
 
+/**
+ * Resolves once every process of sesh has ended: Playwright's close event on Windows; on Linux, where the host keeps
+ * that event waiting, the end of sesh's process group.
+ */
+async function endOf(app: ElectronApplication): Promise<void> {
+  if (process.platform === 'win32') return new Promise((resolve) => app.once('close', () => resolve()))
+  const child = app.process()
+  await new Promise<void>((resolve) => child.once('exit', () => resolve()))
+  const group = child.pid
+  const giveUpAt = Date.now() + 5000
+  while (group !== undefined && isRunning(-group) && Date.now() < giveUpAt) {
+    await new Promise((resolve) => setTimeout(resolve, 20))
+  }
+}
+
 export class SeshApp {
   private ended = false
+  private readonly end: Promise<void>
 
   constructor(
     readonly app: ElectronApplication,
@@ -101,18 +118,12 @@ export class SeshApp {
     readonly dirs: TestDirs,
     private readonly launchOptions: LaunchOptions = { claudePath: FAKE_AGENT, extraEnv: {} },
   ) {
-    app.on('close', () => (this.ended = true))
-    app.process().once('exit', () => (this.ended = true))
+    this.end = endOf(app).then(() => void (this.ended = true))
   }
 
-  /**
-   * Resolves once sesh's own process has ended. Playwright's close event can come much later: on Linux the host and its
-   * agents, which outlive sesh by design, keep the extra channels Playwright opened to sesh.
-   */
+  /** Resolves once sesh has ended, so it can be started again on its data folder. */
   whenEnded(): Promise<void> {
-    const child = this.app.process()
-    if (child.exitCode !== null || child.signalCode !== null) return Promise.resolve()
-    return new Promise((resolve) => child.once('exit', () => resolve()))
+    return this.end
   }
 
   /**
@@ -469,7 +480,7 @@ export class SeshApp {
   /** Clicks a button that closes sesh, and waits until it has closed. */
   async clickToQuit(button: Locator): Promise<void> {
     const closed = this.whenEnded()
-    // The window can close before the click reports back; the close event is what counts.
+    // The window can close before the click reports back; its end is what counts.
     button.click().catch(() => undefined)
     await closed
   }
@@ -477,7 +488,7 @@ export class SeshApp {
   /** Quits without the running-conversations question, as after confirming it. */
   async quit(): Promise<void> {
     const closed = this.whenEnded()
-    // The window can close before the evaluation reports back; the close event is what counts.
+    // The window can close before the evaluation reports back; its end is what counts.
     this.page.evaluate(() => void window.sesh.app.quit()).catch(() => undefined)
     await closed
   }
@@ -565,7 +576,7 @@ export function hostInfo(dirs: TestDirs): HostInfo | undefined {
   return readHostInfo(dirs.userData)
 }
 
-/** Whether a process runs. */
+/** Whether a process runs, or with a negative id any process of that group. */
 export function isRunning(pid: number): boolean {
   try {
     process.kill(pid, 0)
@@ -991,6 +1002,9 @@ export async function launchSesh(
  * launch, sesh start and screen wait would often pay in full.
  */
 export const LOOK_OFTEN = { intervals: [100] }
+
+/** What sesh calls the system's file manager in its menus and tooltips on this system. */
+export const FILE_MANAGER = fileManagerName(process.platform)
 
 /** Git Bash, found once per worker, so the fake agent need not look for it before every hook. */
 let foundGitBash: string | undefined | null = null

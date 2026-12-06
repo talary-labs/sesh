@@ -12,8 +12,8 @@ interface Followed {
   path: string
   watch: WatchWithFallback
   content?: MarkdownContent
-  /** The file's size and time of change when last read, so a check that finds them the same reads nothing. */
-  stamp?: string
+  /** What the file was on disk when last read, so a check that finds it the same reads nothing. */
+  seen?: string
   /** Counts reads, so an older read that ends late is dropped. */
   reads: number
 }
@@ -74,10 +74,10 @@ export class MarkdownFiles extends EventEmitter<{ changed: [tabId: string, conte
     { onlyWhenChanged = false } = {},
   ): Promise<MarkdownContent | undefined> {
     const read = ++entry.reads
-    const found = await readMarkdown(entry.path, this.maxBytes, onlyWhenChanged ? entry.stamp : undefined)
+    const found = await readMarkdown(entry.path, this.maxBytes, onlyWhenChanged ? entry.seen : undefined)
     if (this.followed.get(tabId) !== entry || read !== entry.reads) return entry.content
     if (found === 'unchanged') return entry.content
-    entry.stamp = found.stamp
+    entry.seen = found.seen
     if (entry.content && JSON.stringify(entry.content) === JSON.stringify(found.content)) return entry.content
     entry.content = found.content
     this.emit('changed', tabId, found.content)
@@ -86,22 +86,23 @@ export class MarkdownFiles extends EventEmitter<{ changed: [tabId: string, conte
 }
 
 /**
- * Reads a Markdown file into what its tab shows, with a stamp of which file it is, its size and its times of change.
- * 'unchanged' when the stamp equals `lastStamp`.
+ * Reads a Markdown file into what its tab shows, with `seen`: which file it is, its size and its times of change.
+ * 'unchanged' when `seen` equals `lastSeen`, as when nothing wrote the file or replaced it.
  */
 export async function readMarkdown(
   filePath: string,
   maxBytes: number,
-  lastStamp?: string,
-): Promise<{ content: MarkdownContent; stamp?: string } | 'unchanged'> {
+  lastSeen?: string,
+): Promise<{ content: MarkdownContent; seen?: string } | 'unchanged'> {
   try {
     const info = await stat(filePath)
     if (!info.isFile()) return { content: { state: 'missing', path: filePath } }
-    const stamp = `${info.ino}:${info.size}:${info.mtimeMs}:${info.ctimeMs}`
-    if (stamp === lastStamp) return 'unchanged'
-    if (info.size > maxBytes) return { content: { state: 'too-large', path: filePath, bytes: info.size }, stamp }
+    const stamp = `${info.size}:${info.mtimeMs}`
+    const seen = `${info.ino}:${stamp}:${info.ctimeMs}`
+    if (seen === lastSeen) return 'unchanged'
+    if (info.size > maxBytes) return { content: { state: 'too-large', path: filePath, bytes: info.size }, seen }
     const text = (await readFile(filePath, 'utf8')).replace(BYTE_ORDER_MARK, '')
-    return { content: { state: 'shown', path: filePath, text, stamp }, stamp }
+    return { content: { state: 'shown', path: filePath, text, stamp }, seen }
   } catch (error) {
     const code = (error as NodeJS.ErrnoException).code
     if (code === 'ENOENT' || code === 'ENOTDIR') return { content: { state: 'missing', path: filePath } }

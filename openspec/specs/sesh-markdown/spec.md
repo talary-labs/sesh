@@ -56,7 +56,9 @@ selectable and copyable.
 ### Requirement: The tab follows the file
 
 A Markdown tab SHALL update by itself within about a second when its file changes on disk, keeping the user's place in
-the file as far as the new content allows. When the file is deleted or moved away, the tab SHALL stay and say in plain
+the file as far as the new content allows. This SHALL hold however the file is saved, including a save that puts a new
+file in its place with the same size and time as the old one. A change that leaves the file's text as it is SHALL NOT
+reload the tab or its pictures. When the file is deleted or moved away, the tab SHALL stay and say in plain
 words that the file cannot be found, with its path, and SHALL show the file again when it comes back. A file that cannot
 be read, or is too large to show, SHALL be reported in the tab in plain words.
 
@@ -65,6 +67,12 @@ be read, or is too large to show, SHALL be reported in the tab in plain words.
 - **GIVEN** a sesh shows "plan.md" in a Markdown tab
 - **WHEN** the agent adds a section to "plan.md"
 - **THEN** the new section appears in the tab without the user doing anything
+
+#### Scenario: A save replaces the file
+
+- **GIVEN** a Markdown tab shows "plan.md" with the text "old"
+- **WHEN** an editor saves by putting a new file with the text "new" in its place, with the same size and time
+- **THEN** the tab shows "new"
 
 #### Scenario: The place is kept
 

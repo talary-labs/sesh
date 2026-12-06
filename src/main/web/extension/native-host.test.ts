@@ -9,7 +9,6 @@ import { until } from '../../test/until'
 import {
   REGISTRY_KEYS,
   configHome,
-  executableOf,
   extensionIdIn,
   extensionIdOf,
   hostManifest,
@@ -142,13 +141,6 @@ describe('the native host on Linux', () => {
     expect(configHome({ XDG_CONFIG_HOME: '/xdg' }, '/home/me')).toBe('/xdg')
   })
 
-  it('runs the AppImage itself when sesh runs from one, as its mount goes when sesh quits', () => {
-    const runtime = { execPath: '/tmp/.mount_sesh1/sesh', script: '/tmp/.mount_sesh1/tabs-host.js' }
-    expect(executableOf(runtime, { APPIMAGE: '/home/me/Apps/sesh.AppImage' })).toBe('/home/me/Apps/sesh.AppImage')
-    expect(executableOf(runtime, { APPIMAGE: 'sesh.AppImage' })).toBe(runtime.execPath)
-    expect(executableOf(runtime, {})).toBe(runtime.execPath)
-  })
-
   it('says why when a folder cannot be written', () => {
     const userData = tempDir()
     const blocked = path.join(tempDir(), 'file')
@@ -174,7 +166,7 @@ describe.skipIf(!csc)('the native host', { timeout: 30_000 }, () => {
     // Sent before sesh listens: the host keeps the hello until it reaches sesh, and drops the rest.
     host.stdin.write(frame({ type: 'hello', version: 1, browser: 'edge', instance: 'abcdef12' }))
     host.stdin.write(frame({ type: 'tabs', windows: [{ id: 9, focused: true, tabs: [], groups: [] }] }))
-    // Time for the host to read both frames before sesh listens, even on a slow machine.
+    // The host must have read both frames before sesh listens: one it read later would reach sesh.
     await new Promise((resolve) => setTimeout(resolve, 1000))
     const server = new TabsServer(pipe)
     await server.listen()

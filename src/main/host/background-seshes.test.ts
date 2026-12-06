@@ -1,7 +1,7 @@
 import path from 'node:path'
 import { describe, expect, it } from 'vitest'
 import { NO_BACKGROUND_WORK, type OpenSesh } from '../../shared/sesh'
-import { appLaunch, appRequest, hostSeshesFrame, seshMemory } from './background-seshes'
+import { appLaunch, appRequest, hostSeshesFrame, lastingExecutable, seshMemory } from './background-seshes'
 
 describe('hostSeshesFrame', () => {
   it('describes each open sesh with its shown activity and events file', () => {
@@ -135,5 +135,14 @@ describe('appRequest and appLaunch', () => {
 describe('seshMemory', () => {
   it('adds up the terminals of each sesh', () => {
     expect(seshMemory({ s1: 10, 's1/t1': 5, s2: 7 })).toEqual({ s1: 15, s2: 7 })
+  })
+})
+
+describe('lastingExecutable', () => {
+  it('runs the AppImage itself when sesh runs from one, as its mount goes when sesh quits', () => {
+    const execPath = '/tmp/.mount_sesh1/sesh'
+    expect(lastingExecutable(execPath, { APPIMAGE: '/home/me/Apps/sesh.AppImage' })).toBe('/home/me/Apps/sesh.AppImage')
+    expect(lastingExecutable(execPath, { APPIMAGE: 'sesh.AppImage' })).toBe(execPath)
+    expect(lastingExecutable(execPath, {})).toBe(execPath)
   })
 })

@@ -1,6 +1,6 @@
 /** What a Markdown tab shows of its file. */
 export type MarkdownContent =
-  /** `stamp` changes whenever the file is written, so pictures it shows are loaded again. */
+  /** `stamp` is the file's size and time of writing, so pictures it shows are loaded again when it is written. */
   | { state: 'shown'; path: string; text: string; stamp: string }
   | { state: 'missing'; path: string }
   | { state: 'too-large'; path: string; bytes: number }

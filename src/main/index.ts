@@ -29,8 +29,7 @@ import { ProjectsWatcher } from './conversations/projects-watcher'
 import { connectHost, HostDeclinedError, open as openHost } from './host/host-connection'
 import { buildOf, HOST_FLAG, outsideProfile } from './host/host-files'
 import { HOST_PROTOCOL } from './host/protocol'
-import { appLaunch, appRequest, hostSeshesFrame, seshMemory } from './host/background-seshes'
-import { lastingExecutable } from './web/extension/native-host'
+import { appLaunch, appRequest, hostSeshesFrame, lastingExecutable, seshMemory } from './host/background-seshes'
 import { registerIpc } from './ipc/handlers'
 import { ListLayoutStore } from './list/list-layout-store'
 import { entryIds } from './list/list-entries'
@@ -118,6 +117,7 @@ void app.whenReady().then(() => {
   const notices = new Notices()
   const settings = new SettingsStore(userData, notices.report)
   const hostScript = path.join(__dirname, 'host.js')
+  const executable = lastingExecutable(process.execPath, process.env)
   const hostBuild = buildOf(hostScript)
   const terminals = new TerminalHost({
     reopen: () => openHost(userData),
@@ -126,7 +126,7 @@ void app.whenReady().then(() => {
         userData,
         // A packaged sesh runs its own entry; in development Electron is told which script to run.
         hostArgs: app.isPackaged ? [] : [path.join(__dirname, 'index.js')],
-        execPath: lastingExecutable(process.execPath, process.env),
+        execPath: executable,
         env: process.env,
         ours: { protocol: HOST_PROTOCOL, build: hostBuild },
         ask: askAboutOlderHost,
@@ -338,7 +338,7 @@ void app.whenReady().then(() => {
     keep()
     describeSeshes()
   })
-  const launch = appLaunch(lastingExecutable(process.execPath, process.env), process.argv, process.cwd(), process.env)
+  const launch = appLaunch(executable, process.argv, process.cwd(), process.env)
   let updateWaiting = false
   /** Tells the host about the open seshes, for its tray and for notifications while sesh is closed. */
   function describeSeshes(): void {

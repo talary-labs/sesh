@@ -397,6 +397,9 @@ The owner's requests while using sesh day to day, newest last. Each is discussed
     once" takes 11 to 12 s, over the 10 s limit, as it starts three shells in turn; `restore.spec.ts` "an ended
     conversation stays ended" is at about 10 s.
 
+46. **Version 1** (2026-12-06, done in `version-1`; a version number only, so no OpenSpec change). The owner finds sesh
+    stable. Releases are now numbered `1.0.<commits on main>`; the first two numbers come from `package.json`.
+
 ## Ideas, not planned yet
 
 - **A slower close test** (2026-11-17). `active-seshes.spec.ts` "closing sesh and stopping the seshes" went from 3.5 s

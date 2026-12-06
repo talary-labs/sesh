@@ -7,7 +7,7 @@ back after a reboot. Claude Code runs each session.
 The session is the thing you see and work with. A folder is just where a session runs, and git is something a session
 does when its task needs it.
 
-Status: early, in daily use by its owner on Windows. Linux works; macOS comes later.
+Status: version 1, in daily use on Windows. Linux works; macOS comes later.
 
 ## Install
 

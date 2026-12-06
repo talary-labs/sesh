@@ -52,12 +52,13 @@ jobs:
         with:
           fetch-depth: 0
       - uses: ./.github/actions/setup
-      # Each commit on main gets the next number, so every release is numbered higher than the one before.
+      # The first two numbers come from package.json. Each commit on main gets the next third number, so every release
+      # is numbered higher than the one before.
       - name: Set the version
         id: version
         shell: bash
         run: |
-          version="0.1.$(git rev-list --count HEAD)"
+          version="$(node -p "require('./package.json').version.split('.').slice(0, 2).join('.')").$(git rev-list --count HEAD)"
           npm version "$version" --no-git-tag-version --allow-same-version
           echo "version=$version" >> "$GITHUB_OUTPUT"
       - run: npm run build

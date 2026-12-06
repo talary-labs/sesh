@@ -2,6 +2,8 @@
   "name": "sesh",
   "version": "1.0.0",
   "description": "Session-first desktop manager for Claude Code sessions",
+  "license": "MIT",
+  "author": "Marc Talary",
   "private": true,
   "main": "out/main/index.js",
   "scripts": {

@@ -8,6 +8,7 @@ files:
   - out/**
   - resources/**
   - package.json
+  - LICENSE
 # Unpacked, so the browser extension is a real folder for Load unpacked, and the helper scripts that the browsers and
 # the agent start run from real files.
 asar: false

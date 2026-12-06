@@ -85,3 +85,7 @@ Linux needs a C++ toolchain and one more step after `npm install`; see [docs/dev
 - [docs/development.md](docs/development.md): scripts, tests and environment variables.
 - `openspec/specs`: what sesh must do, as requirements with scenarios.
 - [CLAUDE.md](CLAUDE.md): how changes are delivered.
+
+## License
+
+[MIT](LICENSE).

@@ -400,6 +400,9 @@ The owner's requests while using sesh day to day, newest last. Each is discussed
 46. **Version 1** (2026-12-06, done in `version-1`; a version number only, so no OpenSpec change). The owner finds sesh
     stable. Releases are now numbered `1.0.<commits on main>`; the first two numbers come from `package.json`.
 
+47. **A license** (2026-12-06, done in `license`; no behaviour, so no OpenSpec change). sesh had none, so nothing said
+    what people with access may do with it. The owner chose the MIT license.
+
 ## Ideas, not planned yet
 
 - **A slower close test** (2026-11-17). `active-seshes.spec.ts` "closing sesh and stopping the seshes" went from 3.5 s

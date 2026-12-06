@@ -1,6 +1,7 @@
 import { createRequire } from 'node:module'
 import type * as Koffi from 'koffi'
 import { statSync, writeFileSync } from 'node:fs'
+import { WAIT_LIMITS, waitLimitMs } from '../../shared/settings'
 import type { HostSesh, SeshActivity } from './protocol'
 
 /** What a sesh shows while it works: Claude on a turn, or its helpers and background commands. */
@@ -9,12 +10,27 @@ const WORK: ReadonlySet<SeshActivity> = new Set(['working', 'background'])
 /** How long a working sesh keeps the PC awake with no sign of life, in case its end was never reported. */
 export const QUIET_LIMIT_MS = 10 * 60 * 1000
 
+/** The longest any wait may last; a wait ending further off follows a clock set back, and is not trusted. */
+const LONGEST_WAIT_MS = Math.max(...WAIT_LIMITS.map(waitLimitMs))
+
 /** How often the time since each sesh's last sign of life is checked. */
 const CHECK_MS = 30 * 1000
 
-/** Whether any sesh chosen to keep the PC awake works now; `alive` says whether a sesh showed life lately. */
-export function wantsAwake(seshes: HostSesh[], alive: (sesh: HostSesh) => boolean = () => true): boolean {
-  return seshes.some((sesh) => sesh.keepAwake === true && WORK.has(sesh.activity) && alive(sesh))
+/**
+ * Whether any sesh chosen to keep the PC awake works now, or waits for what its agent declared; `alive` says whether a
+ * sesh showed life lately, which a wait, quiet by nature, does not need.
+ */
+export function wantsAwake(
+  seshes: HostSesh[],
+  alive: (sesh: HostSesh) => boolean = () => true,
+  now = Date.now(),
+): boolean {
+  return seshes.some(
+    (sesh) =>
+      sesh.keepAwake === true &&
+      ((WORK.has(sesh.activity) && alive(sesh)) ||
+        (sesh.waitUntil !== undefined && sesh.waitUntil > now && sesh.waitUntil - now <= LONGEST_WAIT_MS)),
+  )
 }
 
 /** Holds off sleep, in the way `blockerKind` chose. */
@@ -30,9 +46,9 @@ export interface AwakeSeshes {
 }
 
 /**
- * Holds off sleep while a chosen sesh works, following every change of the seshes. A sesh that shows no sign of life
- * for `QUIET_LIMIT_MS` (no change of what it does, no hook event, no terminal output) stops counting until it shows one,
- * so a turn whose end was never reported cannot keep the PC awake for ever.
+ * Holds off sleep while a chosen sesh works or waits, following every change of the seshes and checking the time.
+ * A working sesh with no sign of life for `QUIET_LIMIT_MS` (no change of what it does, no hook event, no terminal
+ * output) stops counting until it shows one, so a turn whose end was never reported cannot keep the PC awake for ever.
  */
 export class KeepAwake {
   private holding = false
@@ -74,7 +90,7 @@ export class KeepAwake {
       const last = Math.max(this.changed.get(sesh.id)?.at ?? now, this.lastSignOf(sesh) ?? 0)
       return now - last < QUIET_LIMIT_MS
     }
-    const wanted = wantsAwake(seshes, alive)
+    const wanted = wantsAwake(seshes, alive, now)
     if (wanted === this.holding) return
     this.holding = wanted
     if (wanted) this.blocker.hold()

@@ -1,8 +1,8 @@
-import { Eye, EyeOff, FolderOpen, FolderPlus, Pin as PinIcon, PinOff } from 'lucide-react'
+import { Eye, EyeOff, FolderOpen, FolderPlus, Hourglass, Pin as PinIcon, PinOff } from 'lucide-react'
 import { folderKey } from '../../../shared/folders'
 import type { Pin } from '../../../shared/pins'
 import type { ListLayout } from '../../../shared/sesh-list'
-import { newSeshIn } from '../actions'
+import { endSeshWait, newSeshIn } from '../actions'
 import { hideEntry, hideFolder, unhideEntry, unhideFolder } from './hide-actions'
 import { conversationIdsOf, conversationPin, pinnedConversationIds, seshConversationIds } from './list-view'
 import {
@@ -14,6 +14,8 @@ import {
   unpinFolder,
 } from './pin-actions'
 import type { MenuItem, MenuTarget } from './ListMenu'
+import { waitText } from '../../../shared/activity-text'
+import { END_WAIT_TOOLTIP } from '../sesh/sesh-labels'
 
 /** Pin conversation or Unpin conversation, for the conversations `ids` (current first); none before the first one. */
 function conversationPinItems(ids: readonly string[], folder: string, pins: Pin[]): MenuItem[] {
@@ -75,7 +77,21 @@ export function menuItems(target: MenuTarget, layout: ListLayout, pins: Pin[], f
 
   if (target.kind === 'sesh') {
     const { sesh } = target
-    return [...conversationPinItems(seshConversationIds(sesh), sesh.folder, pins), openRowFolder(sesh.folder)]
+    const endWait: MenuItem[] = sesh.wait
+      ? [
+          {
+            label: 'End the wait',
+            icon: Hourglass,
+            tooltip: `${END_WAIT_TOOLTIP}: ${waitText(sesh.wait)}`,
+            onSelect: () => endSeshWait(sesh.id),
+          },
+        ]
+      : []
+    return [
+      ...endWait,
+      ...conversationPinItems(seshConversationIds(sesh), sesh.folder, pins),
+      openRowFolder(sesh.folder),
+    ]
   }
 
   if (target.kind === 'group') {

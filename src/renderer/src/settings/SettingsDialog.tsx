@@ -10,6 +10,7 @@ import {
   type CloseChoice,
   type Settings,
   type SettingsPatch,
+  type WaitLimit,
 } from '../../../shared/settings'
 import type { ShellList } from '../../../shared/shells'
 import { loadInstalledBrowsers } from '../actions'
@@ -22,6 +23,15 @@ import { ExtensionSection } from './ExtensionSection'
 import { ChoiceSetting, type ChoiceOption } from './ChoiceSetting'
 import { ShellSelect, shellName } from './ShellSelect'
 import styles from './SettingsDialog.module.css'
+
+const WAIT_OPTIONS: ChoiceOption<WaitLimit>[] = [
+  { value: '30m', label: '30 minutes' },
+  { value: '1h', label: '1 hour' },
+  { value: '2h', label: '2 hours' },
+  { value: '4h', label: '4 hours' },
+  { value: '8h', label: '8 hours' },
+  { value: '12h', label: '12 hours' },
+]
 
 const CLOSE_OPTIONS: ChoiceOption<CloseChoice>[] = [
   {
@@ -122,6 +132,7 @@ export function SettingsDialog({ settings, onSave, onClose, onManageBookmarks }:
     browser: useId(),
     agentPages: useId(),
     whenClosing: useId(),
+    longestWait: useId(),
     agentMarkdown: useId(),
     agentThisPage: useId(),
   }
@@ -340,13 +351,24 @@ export function SettingsDialog({ settings, onSave, onClose, onManageBookmarks }:
             onChange={(keepAwake) => setDraft({ ...draft, keepAwake })}
           >
             When on, the PC does not go to sleep while any open sesh works: while Claude works on a turn, and while its
-            helper agents or background commands run. A question waiting for you does not count. On a PC with Modern
-            Standby (most recent laptops) the screen stays on while seshes work, as Windows would otherwise go to
-            standby once the screen turns off. On other PCs the screen can still turn off. Closing a laptop lid does
-            what Windows is set to do. It holds while the sesh window is closed. When off, the cup beside a sesh's name
-            keeps the PC awake for that sesh only.
+            helper agents or background commands run, and while it waits for something outside this PC that the agent
+            said it waits for. A question waiting for you does not count. On a PC with Modern Standby (most recent
+            laptops) the screen stays on while seshes work, as Windows would otherwise go to standby once the screen
+            turns off. On other PCs the screen can still turn off. Closing a laptop lid does what Windows is set to do.
+            It holds while the sesh window is closed. When off, the cup beside a sesh's name keeps the PC awake for that
+            sesh only.
           </CheckboxSetting>
         </div>
+
+        <ChoiceSetting
+          id={ids.longestWait}
+          label="Longest wait the agent may declare"
+          help="When the agent ends its turn to wait for something outside this PC, such as a CI run, it tells sesh how long it will wait. sesh shows the wait with the sesh's background work, and a sesh chosen to keep the PC awake keeps it awake until the wait ends. A longer wait is cut to this, so a forgotten one cannot keep the PC awake for long."
+          tooltip="The longest time one wait the agent declares counts as work"
+          options={WAIT_OPTIONS}
+          value={draft.longestWait}
+          onChange={(longestWait) => setDraft({ ...draft, longestWait })}
+        />
 
         <ChoiceSetting
           id={ids.whenClosing}

@@ -57,7 +57,7 @@ function EntryIcon({ look }: { look: EntryLook }) {
 function OpenIcon({ open }: { open: OpenSesh }) {
   const activity = shownActivity(open.status, open.activity, open.background)
   return activity ? (
-    <ActivityIcon activity={activity} background={open.background} />
+    <ActivityIcon activity={activity} background={open.background} seshId={open.sesh.id} />
   ) : (
     <StatusIcon status={open.status} />
   )

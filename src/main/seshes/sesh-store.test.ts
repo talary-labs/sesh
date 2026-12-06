@@ -48,6 +48,20 @@ describe('SeshStore', () => {
     ).toEqual([false, false])
   })
 
+  it('keeps a wait that has not run out, and drops one that has or cannot be read, keeping the record', () => {
+    const live = { until: Date.now() + 60_000, startedAt: Date.now(), reason: 'CI run' }
+    const records = [
+      { ...sesh, wait: live },
+      { ...sesh, id: 's2', wait: { until: Date.now() - 1, startedAt: 0 } },
+      { ...sesh, id: 's3', wait: { until: 'soon' } },
+    ]
+    writeFileSync(seshFile(), JSON.stringify({ version: 1, seshes: records }))
+    const seshes = store()
+    expect(seshes.get('s1')?.wait).toEqual(live)
+    expect(seshes.get('s2')).toEqual({ ...sesh, id: 's2' })
+    expect(seshes.get('s3')).toEqual({ ...sesh, id: 's3' })
+  })
+
   it('keeps a colour, and loads a version 1 file written before it', () => {
     writeFileSync(seshFile(), JSON.stringify({ version: 1, seshes: [sesh] }))
     const seshes = store()

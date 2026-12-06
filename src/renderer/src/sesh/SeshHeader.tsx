@@ -167,8 +167,8 @@ function KeepAwakeSwitch({ seshId, chosen, forAll, onSet }: KeepAwakeSwitchProps
   const tooltip = forAll
     ? 'The PC stays awake while this sesh works, as the setting "Keep the PC awake while seshes work" is on for every sesh. Turn it off in Settings to choose sesh by sesh'
     : chosen
-      ? 'The PC stays awake while this sesh works: while Claude works and while its helpers or background commands run. With Modern Standby the screen stays on then too. Click to let the PC sleep as usual'
-      : 'Keep the PC awake while this sesh works: while Claude works and while its helpers or background commands run. With Modern Standby the screen stays on then too'
+      ? 'The PC stays awake while this sesh works: while Claude works, while its helpers or background commands run, and while it waits for work it said runs elsewhere. With Modern Standby the screen stays on then too. Click to let the PC sleep as usual'
+      : 'Keep the PC awake while this sesh works: while Claude works, while its helpers or background commands run, and while it waits for work it said runs elsewhere. With Modern Standby the screen stays on then too'
   return (
     <Button
       icon={Coffee}

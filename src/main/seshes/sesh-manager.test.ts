@@ -397,6 +397,68 @@ describe('SeshManager', () => {
       expect(store.get(seshId)?.keepAwake).toBe(false)
     })
 
+    describe('declared waits', () => {
+      const inAnHour = (): { until: number; startedAt: number; reason: string } => ({
+        until: Date.now() + 3_600_000,
+        startedAt: Date.now(),
+        reason: 'CI run',
+      })
+
+      it('keeps a wait with the sesh, shows it with the background work, and ends it when asked', () => {
+        const { manager, folder, store, changes } = setup()
+        const seshId = started(manager.start(folder))
+        const wait = inAnHour()
+        expect(manager.declareWait(seshId, wait)).toBe(true)
+        expect(store.get(seshId)?.wait).toEqual(wait)
+        expect(changes.at(-1)?.[0]?.background.wait).toEqual(wait)
+        const next = { ...inAnHour(), reason: 'deploy' }
+        manager.declareWait(seshId, next)
+        expect(store.get(seshId)?.wait).toEqual(next)
+        expect(manager.endWait(seshId)).toBe(true)
+        expect(store.get(seshId)?.wait).toBeUndefined()
+        expect(changes.at(-1)?.[0]?.background.wait).toBeUndefined()
+        expect(manager.endWait(seshId)).toBe(false)
+      })
+
+      it('ends a wait when its time is up', () => {
+        vi.useFakeTimers()
+        try {
+          const { manager, folder, store } = setup()
+          const seshId = started(manager.start(folder))
+          manager.declareWait(seshId, { until: Date.now() + 60_000, startedAt: Date.now() })
+          vi.advanceTimersByTime(59_000)
+          expect(store.get(seshId)?.wait).toBeDefined()
+          vi.advanceTimersByTime(1_000)
+          expect(store.get(seshId)?.wait).toBeUndefined()
+        } finally {
+          vi.useRealTimers()
+        }
+      })
+
+      it('ends a wait when the conversation ends or the sesh closes, and takes none while it is not running', () => {
+        const { manager, folder, store, terminals } = setup()
+        const ended = started(manager.start(folder))
+        manager.declareWait(ended, inAnHour())
+        terminals.exit(ended, { exitCode: 0 })
+        expect(store.get(ended)?.wait).toBeUndefined()
+        expect(manager.declareWait(ended, inAnHour())).toBe(false)
+        expect(store.get(ended)?.wait).toBeUndefined()
+
+        const closed = started(manager.start(folder))
+        manager.declareWait(closed, inAnHour())
+        manager.close(closed)
+        expect(store.get(closed)?.wait).toBeUndefined()
+      })
+
+      it('ends a wait when the conversation stops with its host', () => {
+        const { manager, folder, store, terminals } = setup()
+        const seshId = started(manager.start(folder))
+        manager.declareWait(seshId, inAnHour())
+        terminals.exit(seshId, { exitCode: -1, hostLost: true })
+        expect(store.get(seshId)?.wait).toBeUndefined()
+      })
+    })
+
     describe('background work', () => {
       const tasks = [
         { id: 'a1', type: 'subagent', status: 'running', description: 'Review' },
@@ -1251,6 +1313,18 @@ describe('SeshManager restoring', () => {
       hook(fixture.seshesDir, a.id, { hook_event_name: 'Stop' })
       await until(() => attention.length === 1)
       expect(attention).toEqual(['done'])
+    })
+
+    it('keeps the wait of a sesh reconnected to, and drops that of one whose conversation starts again', async () => {
+      const fixture = setup()
+      const [a, b] = leftOpen(fixture, 2)
+      const wait = { until: Date.now() + 3_600_000, startedAt: Date.now() }
+      fixture.store.update(a.id, (s) => ({ ...s, wait }))
+      fixture.store.update(b.id, (s) => ({ ...s, wait }))
+      fixture.conversations.saved.add(b.conversationId)
+      await fixture.manager.restore([saved(a), saved(b)], [running(a.id)])
+      expect(fixture.manager.list().map(({ background }) => background.wait)).toEqual([wait, undefined])
+      expect(fixture.store.get(b.id)?.wait).toBeUndefined()
     })
 
     it('follows a conversation replaced while sesh was closed', async () => {

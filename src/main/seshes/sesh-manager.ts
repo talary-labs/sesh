@@ -6,11 +6,13 @@ import type { NotificationKind } from '../../shared/notifications'
 import {
   NO_BACKGROUND_WORK,
   type AgentActivity,
+  type AgentWait,
   type ConversationStatus,
   type LaunchProblem,
   type LaunchResult,
   type OpenSesh,
   type Sesh,
+  withoutWait,
 } from '../../shared/sesh'
 import { pickColour } from '../../shared/sesh-colours'
 import { samePath } from '../../shared/folders'
@@ -195,6 +197,8 @@ export class SeshManager extends EventEmitter<{ changed: [OpenSesh[]]; attention
   private shuttingDown = false
   /** Counts the shells of seshes whose agent has background commands; set only while one has. */
   private shellCheck: NodeJS.Timeout | undefined
+  /** Ends each sesh's declared wait when its time is up, by sesh id. */
+  private readonly waitTimers = new Map<string, NodeJS.Timeout>()
 
   constructor(private readonly options: SeshManagerOptions) {
     super()
@@ -214,7 +218,9 @@ export class SeshManager extends EventEmitter<{ changed: [OpenSesh[]]; attention
       if (!sesh) return []
       const { status, activity, terminals, markdown, shownTabId, conversationRun } = state
       const background =
-        status.state === 'running' ? backgroundWork(state.backgroundTasks, state.liveShells) : NO_BACKGROUND_WORK
+        status.state === 'running'
+          ? { ...backgroundWork(state.backgroundTasks, state.liveShells), ...(sesh.wait ? { wait: sesh.wait } : {}) }
+          : NO_BACKGROUND_WORK
       return [
         {
           sesh,
@@ -428,6 +434,7 @@ export class SeshManager extends EventEmitter<{ changed: [OpenSesh[]]; attention
     for (const { id } of state.terminals) this.options.terminals.close(id)
     this.options.terminals.close(seshId)
     this.options.openChannel?.release(seshId)
+    this.dropWait(seshId)
     this.open.delete(seshId)
     if (this.open.size === 0) this.options.liveNames.stop()
     this.options.store.update(seshId, (sesh) => ({ ...sesh, open: false, lastActiveAt: now() }))
@@ -444,6 +451,40 @@ export class SeshManager extends EventEmitter<{ changed: [OpenSesh[]]; attention
   setKeepAwake(seshId: string, keepAwake: boolean): void {
     if ((this.options.store.get(seshId)?.keepAwake ?? false) === keepAwake) return
     this.updateSesh(seshId, (sesh) => ({ ...sesh, keepAwake }))
+  }
+
+  /**
+   * Keeps the wait the agent of a sesh declared, in place of any before, until its time is up. Returns false, keeping
+   * nothing, when the sesh's conversation is not running.
+   */
+  declareWait(seshId: string, wait: AgentWait): boolean {
+    if (this.open.get(seshId)?.status.state !== 'running') return false
+    this.updateSesh(seshId, (sesh) => ({ ...sesh, wait }))
+    this.timeWait(seshId, wait.until)
+    return true
+  }
+
+  /** Ends a sesh's declared wait. Returns whether it had one. */
+  endWait(seshId: string): boolean {
+    if (!this.options.store.get(seshId)?.wait) return false
+    this.dropWait(seshId)
+    this.emitChanged()
+    return true
+  }
+
+  /** Ends the wait at `until`. */
+  private timeWait(seshId: string, until: number): void {
+    clearTimeout(this.waitTimers.get(seshId))
+    const timer = setTimeout(() => this.endWait(seshId), Math.max(0, until - Date.now()))
+    timer.unref()
+    this.waitTimers.set(seshId, timer)
+  }
+
+  /** Forgets a sesh's wait without telling anyone, for callers that tell of a wider change. */
+  private dropWait(seshId: string): void {
+    clearTimeout(this.waitTimers.get(seshId))
+    this.waitTimers.delete(seshId)
+    if (this.options.store.get(seshId)?.wait) this.options.store.update(seshId, withoutWait)
   }
 
   /**
@@ -517,7 +558,7 @@ export class SeshManager extends EventEmitter<{ changed: [OpenSesh[]]; attention
   private closeRecords(seshIds: string[]): void {
     if (seshIds.length === 0) return
     const closing = new Set(seshIds)
-    this.options.store.updateAll((sesh) => (closing.has(sesh.id) ? { ...sesh, open: false } : sesh))
+    this.options.store.updateAll((sesh) => (closing.has(sesh.id) ? { ...withoutWait(sesh), open: false } : sesh))
   }
 
   /** What to keep of every open sesh for the next start, in order. */
@@ -555,6 +596,8 @@ export class SeshManager extends EventEmitter<{ changed: [OpenSesh[]]; attention
    */
   shutdown(beforeLeaving?: () => void): void {
     this.shuttingDown = true
+    for (const timer of this.waitTimers.values()) clearTimeout(timer)
+    this.waitTimers.clear()
     clearInterval(this.shellCheck)
     this.shellCheck = undefined
     for (const { watcher } of this.open.values()) if (watcher) stopWatching(watcher)
@@ -611,7 +654,8 @@ export class SeshManager extends EventEmitter<{ changed: [OpenSesh[]]; attention
    * wrong. `exists` says whether the agent keeps the conversation now.
    */
   private restoreSesh(sesh: Sesh, colour: number, saved: SavedSesh | undefined, exists: boolean): void {
-    const reopened: Sesh = { ...sesh, open: true, colour }
+    // Its conversation is not running, so nothing it waited for is awaited any more.
+    const reopened: Sesh = { ...withoutWait(sesh), open: true, colour }
     if (saved?.ended) {
       this.openWithoutConversation(reopened, { state: 'ended', exitCode: 0, unexpected: false, restored: {} })
       return
@@ -664,6 +708,7 @@ export class SeshManager extends EventEmitter<{ changed: [OpenSesh[]]; attention
       .sort((a, b) => a.number - b.number)
     for (const { shellId, ...tab } of terminals) addTerminalTab(state, tab, shellId)
     if (saved) this.restoreTabs(state, sesh.id, saved)
+    if (sesh.wait) this.timeWait(sesh.id, sesh.wait.until)
     this.follow(sesh, state)
     this.updateTitle(sesh.id)
   }
@@ -892,6 +937,7 @@ export class SeshManager extends EventEmitter<{ changed: [OpenSesh[]]; attention
     endFollowing(state)
     state.backgroundTasks = NO_BACKGROUND_TASKS
     state.liveShells = undefined
+    this.dropWait(seshId)
     this.updateSesh(seshId, (sesh) => ({ ...sesh, lastActiveAt: now() }))
     if (unexpected && !this.shuttingDown) this.emit('attention', seshId, { kind: 'ended', exitCode: exit.exitCode })
   }
@@ -908,6 +954,7 @@ export class SeshManager extends EventEmitter<{ changed: [OpenSesh[]]; attention
       state.restoredFrom = { ...this.savedOf(seshId, sesh, state), ended: false, kept }
     }
     const problem = exit.stopped ? STOPPED_PROBLEM : HOST_LOST_PROBLEM
+    this.dropWait(seshId)
     state.status = { state: 'ended', exitCode: -1, unexpected: !exit.stopped, restored: { problem } }
     this.updateSesh(seshId, (s) => ({ ...s, lastActiveAt: now() }))
     // The user stopped it, so nothing needs telling.

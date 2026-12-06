@@ -7,9 +7,12 @@ import {
   BOOKMARKS_OUTSIDE,
   THIS_PAGE_NOT_RUNNING,
   THIS_PAGE_OUTSIDE,
+  WAIT_NOT_RUNNING,
+  WAIT_OUTSIDE,
   fromBashPath,
   kindOf,
   runSeshOpen,
+  waitMinutes,
   type ClientSystem,
 } from './client'
 import type { OpenAnswer, OpenRequest } from './protocol'
@@ -238,5 +241,56 @@ describe('sesh-page', () => {
     expect((await run(['--this-page', 'x'])).code).toBe(2)
     expect((await run(['example.com', '--this-page'])).code).toBe(2)
     expect((await run(['--kind', 'this-page', 'x'])).code).toBe(2)
+  })
+})
+
+describe('sesh-wait', () => {
+  const waiting = (): Promise<OpenAnswer> => Promise.resolve({ outcome: 'waiting', message: 'Waiting until 14:30.' })
+
+  it('asks sesh to count a wait with its time in minutes and what it is for, and prints the answer', async () => {
+    const result = await run(['--wait', '90m', 'CI run', 'on GitHub'], sesh, waiting)
+    expect(result.asked).toEqual([
+      ['pipe', { version: 1, token: 'token', kind: 'wait', target: '90', args: ['CI run on GitHub'] }],
+    ])
+    expect(result).toMatchObject({ code: 0, out: ['Waiting until 14:30.'] })
+  })
+
+  it('waits the longest allowed with no time, and ends the wait with --done', async () => {
+    expect((await run(['--wait'], sesh, waiting)).asked[0]?.[1]).toMatchObject({ kind: 'wait', target: '' })
+    const done = await run(['--wait', '--done'], sesh, waiting)
+    expect(done.asked[0]?.[1]).toEqual({ version: 1, token: 'token', kind: 'wait', target: 'done' })
+  })
+
+  it('refuses a time it cannot read, or more after --done', async () => {
+    for (const args of [
+      ['--wait', 'soon'],
+      ['--wait', '0'],
+      ['--wait', '2d'],
+      ['--wait', '--done', 'now'],
+    ]) {
+      const result = await run(args, sesh, waiting)
+      expect(result.code).toBe(2)
+      expect(result.asked).toEqual([])
+    }
+    expect((await run(['example.com', '--wait'])).code).toBe(2)
+  })
+
+  it('says why it cannot count the wait: outside a sesh, sesh not running, or refused', async () => {
+    expect(await run(['--wait', '10'], {})).toMatchObject({ code: 1, err: [WAIT_OUTSIDE] })
+    const notRunning = await run(['--wait', '10'], sesh, () => Promise.reject(new Error('ENOENT')))
+    expect(notRunning).toMatchObject({ code: 1, err: [WAIT_NOT_RUNNING] })
+    const refused = await run(['--wait', '10'], sesh, () => Promise.resolve({ outcome: 'problem', message: 'No.' }))
+    expect(refused).toMatchObject({ code: 1, err: ['No.'] })
+  })
+})
+
+describe('waitMinutes', () => {
+  it('reads minutes and hours, a number alone as minutes', () => {
+    expect(waitMinutes('90m')).toBe(90)
+    expect(waitMinutes('2h')).toBe(120)
+    expect(waitMinutes('1.5H')).toBe(90)
+    expect(waitMinutes('45')).toBe(45)
+    expect(waitMinutes('1')).toBe(1)
+    for (const text of ['', 'm', '-5m', '0h', '0.5', '0.001h', '5 m', 'two']) expect(waitMinutes(text)).toBeUndefined()
   })
 })

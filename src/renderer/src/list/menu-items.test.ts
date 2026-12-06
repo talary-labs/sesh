@@ -87,6 +87,11 @@ describe('menuItems', () => {
     expect(labels({ kind: 'sesh', sesh, section: 'active' }, pins)[0]).toBe('Unpin conversation')
   })
 
+  it("offers ending an open sesh's declared wait", () => {
+    const waiting = { ...sesh, wait: { until: Date.now() + 60_000, startedAt: Date.now() } }
+    expect(labels({ kind: 'sesh', sesh: waiting, section: 'active' })[0]).toBe('End the wait')
+  })
+
   it('names the file manager it is given', () => {
     const items = menuItems({ kind: 'group', group, section: 'folders' }, LAYOUT, [], 'the file manager')
     expect(items.at(-1)?.label).toBe('Open in the file manager')

@@ -1,5 +1,5 @@
 import { join } from 'node:path'
-import type { Sesh } from '../../shared/sesh'
+import { isAgentWait, withoutWait, type Sesh } from '../../shared/sesh'
 import type { ReportProblem } from '../app/notices'
 import { isRecord, keepCopy, parseVersioned } from '../persistence/json-file'
 import { StoreFile } from '../persistence/store-file'
@@ -73,7 +73,7 @@ function parseSeshFile(raw: unknown) {
   return parseVersioned(raw, VERSION, (file): LoadedSeshes | undefined => {
     if (!Array.isArray(file.seshes)) return undefined
     const records: unknown[] = file.seshes
-    const seshes = records.filter(isSesh).map(withoutRetiredFields)
+    const seshes = records.filter(isSesh).map(withoutRetiredFields).map(withLiveWait)
     for (const record of records) if (!isSesh(record)) console.warn('Left out an unreadable sesh record:', record)
     return { seshes, dropped: records.length - seshes.length }
   })
@@ -83,6 +83,12 @@ function parseSeshFile(raw: unknown) {
 function withoutRetiredFields(sesh: Sesh): Sesh {
   const { webPanelHidden: _webPanelHidden, ...rest } = sesh as Sesh & { webPanelHidden?: unknown }
   return rest
+}
+
+/** A record without a wait that is unreadable or whose time is up. */
+function withLiveWait(sesh: Sesh): Sesh {
+  if (sesh.wait === undefined || (isAgentWait(sesh.wait) && sesh.wait.until > Date.now())) return sesh
+  return withoutWait(sesh)
 }
 
 function isSesh(value: unknown): value is Sesh {

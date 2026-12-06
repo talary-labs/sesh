@@ -21,10 +21,11 @@ export interface CommandRuntime {
 const COMMANDS: readonly { name: string; args: string }[] = [
   { name: 'sesh-open', args: '' },
   { name: 'sesh-page', args: '--this-page' },
+  { name: 'sesh-wait', args: '--wait' },
 ]
 
 /**
- * Writes `sesh-open` and `sesh-page` into `binDir`: a shell script on every system for bash, which Claude Code runs its
+ * Writes `sesh-open`, `sesh-page` and `sesh-wait` into `binDir`: a shell script on every system for bash, which Claude Code runs its
  * commands in (Git Bash on Windows), and a batch file on Windows for cmd and PowerShell. Returns `sesh-open`'s shell
  * script.
  */

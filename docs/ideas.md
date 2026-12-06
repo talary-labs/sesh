@@ -403,6 +403,12 @@ The owner's requests while using sesh day to day, newest last. Each is discussed
 47. **A license** (2026-12-06, done in `license`; no behaviour, so no OpenSpec change). sesh had none, so nothing said
     what people with access may do with it. The owner chose the MIT license.
 
+48. **The agent says it waits for work elsewhere** (2026-12-06, done in `agent-waits`). The agent ended its turn to wait for a
+    run on GitHub; to sesh the conversation looked finished, so keep-awake let the PC sleep and the work stood still.
+    The agent can now tell sesh that it waits for something outside this PC, with what for and how long (its own guess
+    with room to spare). sesh counts that as work for keep-awake until the time is up or the agent says it is over, no
+    longer than a setting allows (2 hours unless changed), and shows it with the sesh's background work.
+
 ## Ideas, not planned yet
 
 - **A slower close test** (2026-11-17). `active-seshes.spec.ts` "closing sesh and stopping the seshes" went from 3.5 s

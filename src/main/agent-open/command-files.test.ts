@@ -36,12 +36,14 @@ describe('sesh-open command files', () => {
     expect(readFileSync(path.join(windowsBin, 'sesh-open.cmd'), 'utf8')).toBe(batchFileText(runtime))
   })
 
-  it('writes sesh-page beside it, which runs the same client asking for the page in view', () => {
+  it('writes sesh-page and sesh-wait beside it, which run the same client asking for the page in view or a wait', () => {
     const runtime = { execPath: '/opt/sesh/sesh', script: '/opt/sesh/sesh-open.js' }
     const bin = path.join(tempDir(), 'page')
     writeCommandFiles(bin, runtime, 'win32')
     expect(readFileSync(path.join(bin, 'sesh-page'), 'utf8')).toContain('"/opt/sesh/sesh-open.js" --this-page "$@"')
     expect(readFileSync(path.join(bin, 'sesh-page.cmd'), 'utf8')).toContain('"/opt/sesh/sesh-open.js" --this-page %*')
+    expect(readFileSync(path.join(bin, 'sesh-wait'), 'utf8')).toContain('"/opt/sesh/sesh-open.js" --wait "$@"')
+    expect(readFileSync(path.join(bin, 'sesh-wait.cmd'), 'utf8')).toContain('"/opt/sesh/sesh-open.js" --wait %*')
   })
 
   it('puts the command first on the PATH the environment already names, and sets BROWSER and the pipe', () => {

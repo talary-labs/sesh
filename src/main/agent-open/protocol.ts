@@ -1,9 +1,20 @@
 import { parseJsonRecord } from '../persistence/json-file'
 
-/** What a program in a sesh can ask sesh to open, or to tell (the page in view). Each kind has its own handler. */
-export type OpenKind = 'page' | 'markdown' | 'bookmark' | 'bookmarks' | 'suggest-bookmark' | 'this-page'
+/**
+ * What a program in a sesh can ask sesh to open, to tell (the page in view), or to count (a wait for work elsewhere).
+ * Each kind has its own handler.
+ */
+export type OpenKind = 'page' | 'markdown' | 'bookmark' | 'bookmarks' | 'suggest-bookmark' | 'this-page' | 'wait'
 
-const OPEN_KINDS: readonly OpenKind[] = ['page', 'markdown', 'bookmark', 'bookmarks', 'suggest-bookmark', 'this-page']
+const OPEN_KINDS: readonly OpenKind[] = [
+  'page',
+  'markdown',
+  'bookmark',
+  'bookmarks',
+  'suggest-bookmark',
+  'this-page',
+  'wait',
+]
 
 export const PROTOCOL_VERSION = 1
 
@@ -22,17 +33,18 @@ export interface OpenRequest {
   kind: OpenKind
   /**
    * What to open: a web address for a page, a full path for a Markdown file, a bookmark's name (also of a suggested
-   * one); for a bookmark list, `own` or `favourites`; empty for the page in view.
+   * one); for a bookmark list, `own` or `favourites`; empty for the page in view; for a wait, its minutes, empty for
+   * the longest allowed, or `done` to end it.
    */
   target: string
-  /** A bookmark's blank values, the words a bookmark list is narrowed by, or a suggested bookmark's address. */
+  /** A bookmark's blank values, the words a bookmark list is narrowed by, a suggested bookmark's address, or what a wait is for. */
   args?: string[]
   /** For a page, the browser the agent named, exactly as given. */
   browser?: string
 }
 
 type OpenOutcome =
-  'opened' | 'already-open' | 'asked' | 'opened-outside' | 'not-open' | 'problem' | 'listed' | 'suggested'
+  'opened' | 'already-open' | 'asked' | 'opened-outside' | 'not-open' | 'problem' | 'listed' | 'suggested' | 'waiting'
 
 /** sesh's answer, sent back as one line of JSON. `message` is for the agent to read. */
 export interface OpenAnswer {
@@ -49,6 +61,7 @@ const OUTCOMES: readonly OpenOutcome[] = [
   'problem',
   'listed',
   'suggested',
+  'waiting',
 ]
 
 function isOpenKind(value: unknown): value is OpenKind {

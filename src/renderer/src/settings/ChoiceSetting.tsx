@@ -4,7 +4,8 @@ import styles from './SettingsDialog.module.css'
 export interface ChoiceOption<T extends string> {
   value: T
   label: string
-  help: string
+  /** What the choice does; choices that need no words leave it out. */
+  help?: string
 }
 
 interface ChoiceSettingProps<T extends string> {
@@ -14,10 +15,21 @@ interface ChoiceSettingProps<T extends string> {
   options: ChoiceOption<T>[]
   value: T
   onChange: (value: T) => void
+  /** The select's tooltip. */
+  tooltip?: string
 }
 
 /** A setting picked from a few choices: a select, a line on what it governs, and what each choice does. */
-export function ChoiceSetting<T extends string>({ id, label, help, options, value, onChange }: ChoiceSettingProps<T>) {
+export function ChoiceSetting<T extends string>({
+  id,
+  label,
+  help,
+  options,
+  value,
+  onChange,
+  tooltip,
+}: ChoiceSettingProps<T>) {
+  const explained = options.filter((option) => option.help)
   return (
     <div className={styles.field}>
       <label className={styles.label} htmlFor={id}>
@@ -27,6 +39,7 @@ export function ChoiceSetting<T extends string>({ id, label, help, options, valu
         id={id}
         className={styles.input}
         value={value}
+        title={tooltip}
         onChange={(event) => {
           const picked = options.find((option) => option.value === event.target.value)
           if (picked) onChange(picked.value)
@@ -39,13 +52,15 @@ export function ChoiceSetting<T extends string>({ id, label, help, options, valu
         ))}
       </select>
       <span className={styles.help}>{help}</span>
-      <ul className={styles.choices}>
-        {options.map((option) => (
-          <li key={option.value} className={styles.help}>
-            <strong>{option.label}:</strong> {option.help}
-          </li>
-        ))}
-      </ul>
+      {explained.length > 0 && (
+        <ul className={styles.choices}>
+          {explained.map((option) => (
+            <li key={option.value} className={styles.help}>
+              <strong>{option.label}:</strong> {option.help}
+            </li>
+          ))}
+        </ul>
+      )}
     </div>
   )
 }

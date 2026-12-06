@@ -94,6 +94,8 @@ export interface HostSesh {
   activity: SeshActivity
   /** Whether the PC stays awake while the sesh works, by its own choice or the setting. Off when not given. */
   keepAwake?: boolean
+  /** When the wait the agent declared ends, in milliseconds since 1970; no wait when not given. */
+  waitUntil?: number
 }
 
 /** How the host starts the app again, for a click while the app is closed. */
@@ -336,13 +338,15 @@ function parseSeshes(value: Record<string, unknown>): SeshesFrame | undefined {
 
 function parseHostSesh(value: unknown): HostSesh | undefined {
   if (!isRecord(value)) return undefined
-  const { id, title, folder, colour, conversationId, eventsFile, eventsOffset, muted, activity, keepAwake } = value
+  const { id, title, folder, colour, conversationId, eventsFile, eventsOffset, muted, activity, keepAwake, waitUntil } =
+    value
   if (!isId(id) || !isText(title, MAX_TITLE_LENGTH) || !isText(folder, MAX_PATH_LENGTH)) return undefined
   if (!isId(conversationId) || !isText(eventsFile, MAX_PATH_LENGTH) || typeof muted !== 'boolean') return undefined
   if (colour !== undefined && !isInt(colour)) return undefined
   if (eventsOffset !== undefined && !(isInt(eventsOffset) && eventsOffset >= 0)) return undefined
   if (!SESH_ACTIVITIES.includes(activity as SeshActivity)) return undefined
   if (keepAwake !== undefined && typeof keepAwake !== 'boolean') return undefined
+  if (waitUntil !== undefined && !(typeof waitUntil === 'number' && Number.isFinite(waitUntil))) return undefined
   return {
     id,
     title,
@@ -354,6 +358,7 @@ function parseHostSesh(value: unknown): HostSesh | undefined {
     muted,
     activity: activity as SeshActivity,
     ...(keepAwake ? { keepAwake } : {}),
+    ...(waitUntil !== undefined ? { waitUntil } : {}),
   }
 }
 

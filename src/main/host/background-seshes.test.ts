@@ -102,6 +102,39 @@ describe('hostSeshesFrame', () => {
     expect(frame(false)).toEqual([true, false, false])
     expect(frame(true)).toEqual([true, true, true])
   })
+
+  it("sends a declared wait's end apart from the activity, which the host follows itself", () => {
+    const wait = { until: 5000, startedAt: 1000 }
+    const [sent] = hostSeshesFrame({
+      open: [
+        {
+          sesh: {
+            id: 's1',
+            folder: '/w',
+            conversationId: 'c1',
+            pastConversationIds: [],
+            createdAt: '',
+            lastActiveAt: '',
+            open: true,
+            wait,
+          },
+          status: { state: 'running' },
+          activity: 'idle',
+          background: { ...NO_BACKGROUND_WORK, wait },
+          terminals: [],
+          markdown: [],
+          shownTabId: 's1',
+        },
+      ],
+      seshesDir: '/data',
+      quiet: false,
+      keepAwake: true,
+      claudeHome: '/c',
+      launch: { file: 'sesh', args: [], cwd: '/', env: {} },
+      updateWaiting: false,
+    }).seshes
+    expect(sent).toMatchObject({ activity: 'idle', waitUntil: 5000 })
+  })
 })
 
 describe('appRequest and appLaunch', () => {

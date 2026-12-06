@@ -97,6 +97,18 @@ describe('HostSeshes', () => {
     seshes.stopped('s1')
     expect(seshes.get('s1')?.activity).toBe('idle')
   })
+
+  it('forgets the wait of a sesh that stops, also when it was idle', () => {
+    const { seshes, eventsFile } = setup()
+    const waiting = frame(eventsFile, 'idle')
+    waiting.seshes = waiting.seshes.map((sesh) => ({ ...sesh, waitUntil: Date.now() + 60_000 }))
+    seshes.update(waiting)
+    let changes = 0
+    seshes.on('changed', () => changes++)
+    seshes.stopped('s1')
+    expect(seshes.get('s1')?.waitUntil).toBeUndefined()
+    expect(changes).toBe(1)
+  })
 })
 
 describe('MissedNotifications', () => {

@@ -59,6 +59,7 @@ describe('parseAppFrame', () => {
             muted: false,
             activity: 'background',
             keepAwake: true,
+            waitUntil: 1_800_000_000_000,
           },
         ],
         quiet: true,

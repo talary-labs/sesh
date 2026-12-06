@@ -35,6 +35,7 @@ const api: SeshApi = {
     focus: (seshId, takeKeyboard) => invoke('seshes:focus', seshId, takeKeyboard),
     setMuted: (seshId, muted) => invoke('seshes:set-muted', seshId, muted),
     setKeepAwake: (seshId, keepAwake) => invoke('seshes:set-keep-awake', seshId, keepAwake),
+    endWait: (seshId) => invoke('seshes:end-wait', seshId),
     showTab: (tabId) => invoke('seshes:show-tab', tabId),
     busyTerminals: (seshId) => invoke('seshes:busy-terminals', seshId),
     shown: () => invoke('seshes:shown'),

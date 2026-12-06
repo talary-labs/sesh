@@ -6,7 +6,7 @@ import { useTempDir } from '../test/temp-dir'
 import { blockerKind, hasModernStandby, KeepAwake, lastSignOf, QUIET_LIMIT_MS, wantsAwake } from './keep-awake'
 import type { HostSesh, SeshActivity } from './protocol'
 
-function sesh(activity: SeshActivity, keepAwake?: boolean): HostSesh {
+function sesh(activity: SeshActivity, keepAwake?: boolean, waitUntil?: number): HostSesh {
   return {
     id: 's1',
     title: 'Fix',
@@ -16,6 +16,7 @@ function sesh(activity: SeshActivity, keepAwake?: boolean): HostSesh {
     muted: false,
     activity,
     ...(keepAwake !== undefined ? { keepAwake } : {}),
+    ...(waitUntil !== undefined ? { waitUntil } : {}),
   }
 }
 
@@ -43,6 +44,16 @@ describe('wantsAwake', () => {
     expect(wantsAwake([sesh('working'), sesh('background', false)])).toBe(false)
     expect(wantsAwake([sesh('idle', true), sesh('working')])).toBe(false)
     expect(wantsAwake([])).toBe(false)
+  })
+
+  it('is wanted while a chosen sesh waits, however quiet, until the wait ends', () => {
+    const quiet = (): boolean => false
+    expect(wantsAwake([sesh('idle', true, 2000)], quiet, 1000)).toBe(true)
+    expect(wantsAwake([sesh('idle', true, 2000)], quiet, 2000)).toBe(false)
+    expect(wantsAwake([sesh('idle', false, 2000)], quiet, 1000)).toBe(false)
+    // A wait ending further off than any wait may last follows a clock set back, and is not trusted.
+    expect(wantsAwake([sesh('idle', true, 1000 + 12 * 3_600_000)], quiet, 1000)).toBe(true)
+    expect(wantsAwake([sesh('idle', true, 1001 + 12 * 3_600_000)], quiet, 1000)).toBe(false)
   })
 })
 
@@ -130,6 +141,18 @@ describe('KeepAwake', () => {
     seshes.set([sesh('background', true)])
     expect(keep.awake).toBe(true)
     expect(calls).toEqual(['hold', 'release', 'hold', 'release', 'hold'])
+    keep.stop()
+  })
+
+  it('holds through a quiet wait and lets go once its time is up', () => {
+    vi.useFakeTimers({ now: 0 })
+    const seshes = new FakeSeshes()
+    const keep = new KeepAwake(seshes, { hold: () => undefined, release: () => undefined })
+    seshes.set([sesh('idle', true, 3 * QUIET_LIMIT_MS)])
+    vi.advanceTimersByTime(2 * QUIET_LIMIT_MS)
+    expect(keep.awake).toBe(true)
+    vi.advanceTimersByTime(QUIET_LIMIT_MS + 30_000)
+    expect(keep.awake).toBe(false)
     keep.stop()
   })
 })

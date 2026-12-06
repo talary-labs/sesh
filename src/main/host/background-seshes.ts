@@ -22,6 +22,8 @@ export function hostSeshesFrame(options: {
     t: 'seshes',
     seshes: open.map(({ sesh, status, activity, background }) => {
       const eventsOffset = eventsOffsetOf?.(sesh.id)
+      // The host follows the agent's activity itself while sesh is closed, so the wait goes apart from it.
+      const { wait, ...work } = background
       return {
         id: sesh.id,
         title: sesh.title ?? (path.basename(sesh.folder) || sesh.folder),
@@ -31,8 +33,9 @@ export function hostSeshesFrame(options: {
         eventsFile: seshAgentFiles(seshesDir, sesh.id).eventsFile,
         ...(eventsOffset !== undefined ? { eventsOffset } : {}),
         muted: sesh.muted ?? false,
-        activity: shownActivity(status, activity, background) ?? 'idle',
+        activity: shownActivity(status, activity, work) ?? 'idle',
         ...(keepAwake || sesh.keepAwake ? { keepAwake: true } : {}),
+        ...(wait ? { waitUntil: wait.until } : {}),
       }
     }),
     quiet,

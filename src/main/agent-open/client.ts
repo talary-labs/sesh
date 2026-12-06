@@ -1,6 +1,7 @@
 import path from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { isMarkdownPath, NOT_MARKDOWN_MESSAGE } from '../../shared/markdown'
+import { MIN_WAIT_MS, waitReason } from '../../shared/sesh'
 import { notWebAddressMessage, webAddress } from '../../shared/web-address'
 import { PROTOCOL_VERSION, type OpenAnswer, type OpenKind, type OpenRequest } from './protocol'
 
@@ -14,6 +15,8 @@ const USAGE = `Usage: sesh-open [--browser <name>] <address>
        sesh-open --bookmarks [--favourites] [words]...
        sesh-open --suggest-bookmark <name> <address>
        sesh-page (or sesh-open --this-page)
+       sesh-wait <time> ["what for"] (or sesh-open --wait ...)
+       sesh-wait --done
 
 Opens a web page as a web window of the sesh this runs in, or a Markdown file
 (.md, .markdown) as a Markdown tab of the sesh, shown formatted and kept up to
@@ -36,7 +39,14 @@ address as {name}, such as https://example.com/tickets/{ticket}.
 
 sesh-page prints the title and address of the page the user is looking at in
 this sesh, if their settings allow it; sesh may ask them first and wait for
-their answer. It works only inside a sesh.`
+their answer. It works only inside a sesh.
+
+sesh-wait tells sesh that this sesh waits for something outside this computer,
+such as a CI run, a deploy or a review, so a PC set to stay awake while the
+sesh works stays awake until then. Give the time as minutes or hours, such as
+90m or 2h (a number alone is minutes), and what it waits for. sesh cuts a time
+longer than the user allows, and with no time at all waits that longest time.
+sesh-wait --done says the wait is over. It works only inside a sesh.`
 
 /** Said when a bookmark is opened or listed outside a sesh. */
 export const BOOKMARKS_OUTSIDE = 'Bookmarks can only be opened, listed or suggested inside a sesh.'
@@ -50,6 +60,11 @@ export const BOOKMARKS_NOT_RUNNING = `${NOT_RUNNING}, so bookmarks cannot be ope
 export const THIS_PAGE_OUTSIDE = 'sesh-page can only tell the page in view inside a sesh.'
 
 export const THIS_PAGE_NOT_RUNNING = `${NOT_RUNNING}, so it cannot tell which page the user is looking at.`
+
+/** Said when a wait is declared or ended outside a sesh. */
+export const WAIT_OUTSIDE = 'sesh-wait only works inside a sesh.'
+
+export const WAIT_NOT_RUNNING = `${NOT_RUNNING}, so it cannot count a wait now.`
 
 /** What `sesh-open` needs from the system, so tests can stand in for it. */
 export interface ClientSystem {
@@ -77,8 +92,17 @@ export async function runSeshOpen(args: string[], system: ClientSystem): Promise
     system.printError(USAGE)
     return 2
   }
-  if ('bookmark' in parsed) return askForBookmarks(system, parsed.bookmark)
-  if ('thisPage' in parsed) return askForThisPage(system)
+  if ('bookmark' in parsed) {
+    const { kind, target, args: values } = parsed.bookmark
+    return askInSesh(system, { kind, target, args: values }, BOOKMARKS_OUTSIDE, BOOKMARKS_NOT_RUNNING)
+  }
+  if ('thisPage' in parsed)
+    return askInSesh(system, { kind: 'this-page', target: '' }, THIS_PAGE_OUTSIDE, THIS_PAGE_NOT_RUNNING)
+  if ('wait' in parsed) {
+    const { target, reason } = parsed.wait
+    const request = { kind: 'wait' as const, target, ...(reason ? { args: [reason] } : {}) }
+    return askInSesh(system, request, WAIT_OUTSIDE, WAIT_NOT_RUNNING)
+  }
   // A named browser means a page, whatever the target looks like.
   const kind = parsed.kind ?? (parsed.browser !== undefined ? 'page' : kindOf(parsed.target))
   const target = kind === 'markdown' ? markdownTarget(parsed.target, system) : pageTarget(parsed.target)
@@ -112,53 +136,31 @@ export async function runSeshOpen(args: string[], system: ClientSystem): Promise
   return 0
 }
 
-/** Asks which page the user is looking at in this sesh: only sesh knows, so there is nothing to fall back on. */
-async function askForThisPage(system: ClientSystem): Promise<number> {
-  const pipe = system.env[PIPE_VARIABLE]
-  const token = system.env[TOKEN_VARIABLE]
-  if (!pipe || !token) {
-    system.printError(THIS_PAGE_OUTSIDE)
-    return 1
-  }
-  let answer: OpenAnswer
-  try {
-    answer = await system.ask(pipe, { version: PROTOCOL_VERSION, token, kind: 'this-page', target: '' })
-  } catch {
-    system.printError(THIS_PAGE_NOT_RUNNING)
-    return 1
-  }
-  if (answer.outcome === 'not-open') {
-    system.printError(THIS_PAGE_OUTSIDE)
-    return 1
-  }
-  if (answer.outcome === 'problem') {
-    system.printError(answer.message)
-    return 1
-  }
-  system.print(answer.message)
-  return 0
-}
-
-/** Opens, lists or suggests bookmarks: only sesh knows them, so there is nothing to fall back on outside a sesh. */
-async function askForBookmarks(
+/**
+ * Asks what only sesh can answer (bookmarks, the page in view, a wait), so there is nothing to fall back on: outside a
+ * sesh it prints `outside`, and while sesh is closed `notRunning`, and fails.
+ */
+async function askInSesh(
   system: ClientSystem,
-  { kind, target, args }: { kind: OpenKind; target: string; args: string[] },
+  request: Pick<OpenRequest, 'kind' | 'target' | 'args'>,
+  outside: string,
+  notRunning: string,
 ): Promise<number> {
   const pipe = system.env[PIPE_VARIABLE]
   const token = system.env[TOKEN_VARIABLE]
   if (!pipe || !token) {
-    system.printError(BOOKMARKS_OUTSIDE)
+    system.printError(outside)
     return 1
   }
   let answer: OpenAnswer
   try {
-    answer = await system.ask(pipe, { version: PROTOCOL_VERSION, token, kind, target, args })
+    answer = await system.ask(pipe, { version: PROTOCOL_VERSION, token, ...request })
   } catch {
-    system.printError(BOOKMARKS_NOT_RUNNING)
+    system.printError(notRunning)
     return 1
   }
   if (answer.outcome === 'not-open') {
-    system.printError(BOOKMARKS_OUTSIDE)
+    system.printError(outside)
     return 1
   }
   if (answer.outcome === 'problem') {
@@ -226,12 +228,16 @@ async function openOutside(
   return 0
 }
 
+/** A wait as asked: its minutes, empty for the longest allowed, or `done`; and what it is for. */
+type WaitRequest = { target: string; reason?: string }
+
 type BookmarkRequest = { kind: 'bookmark' | 'bookmarks' | 'suggest-bookmark'; target: string; args: string[] }
 
 type Parsed =
   | { kind?: OpenKind; target: string; browser?: string }
   | { bookmark: BookmarkRequest }
   | { thisPage: true }
+  | { wait: WaitRequest }
   | 'help'
   | undefined
 
@@ -239,6 +245,10 @@ function parseArgs(args: string[]): Parsed {
   if (args.includes('--help') || args.includes('-h')) return 'help'
   const [first, name, ...values] = args
   if (first === '--this-page') return args.length === 1 ? { thisPage: true } : undefined
+  if (first === '--wait') {
+    const wait = parseWait(args.slice(1))
+    return wait ? { wait } : undefined
+  }
   if (first === '--bookmark') {
     return name?.trim() ? { bookmark: { kind: 'bookmark', target: name, args: values } } : undefined
   }
@@ -254,7 +264,7 @@ function parseArgs(args: string[]): Parsed {
     const favourites = args.includes('--favourites')
     return { bookmark: { kind: 'bookmarks', target: favourites ? 'favourites' : 'own', args: words } }
   }
-  const placed = ['--bookmark', '--suggest-bookmark', '--favourites', '--this-page']
+  const placed = ['--bookmark', '--suggest-bookmark', '--favourites', '--this-page', '--wait']
   if (args.some((arg) => placed.includes(arg))) return undefined
   let kind: OpenKind | undefined
   let browser: string | undefined
@@ -280,4 +290,26 @@ function parseArgs(args: string[]): Parsed {
   // A browser is only for pages.
   if (browser !== undefined && kind !== undefined && kind !== 'page') return undefined
   return { ...(kind ? { kind } : {}), target, ...(browser !== undefined ? { browser } : {}) }
+}
+
+/**
+ * `sesh-wait`'s arguments: `--done`, nothing (the longest wait allowed), or a time first, then what it waits for. A
+ * first word that is not a time is refused, so a mistyped time is never taken as the reason.
+ */
+function parseWait(args: string[]): WaitRequest | undefined {
+  if (args.length === 0) return { target: '' }
+  const [time, ...words] = args
+  if (time === '--done') return words.length === 0 ? { target: 'done' } : undefined
+  const minutes = time === undefined ? undefined : waitMinutes(time)
+  if (minutes === undefined) return undefined
+  const reason = waitReason(words.join(' '))
+  return { target: String(minutes), ...(reason ? { reason } : {}) }
+}
+
+/** A time such as `90m`, `1.5h` or `45` (minutes), in minutes; undefined when it is not one or under a minute. */
+export function waitMinutes(text: string): number | undefined {
+  const match = /^(\d+(?:\.\d+)?)([mh]?)$/i.exec(text.trim())
+  if (!match) return undefined
+  const amount = Number(match[1]) * (match[2]?.toLowerCase() === 'h' ? 60 : 1)
+  return amount * 60_000 >= MIN_WAIT_MS && Number.isFinite(amount) ? amount : undefined
 }

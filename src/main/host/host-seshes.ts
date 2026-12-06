@@ -68,10 +68,17 @@ export class HostSeshes extends EventEmitter<{ changed: [] }> {
     for (const sesh of this.frame?.seshes ?? []) this.follow(sesh)
   }
 
-  /** A sesh stopped running in the host: it is no longer followed and shows idle. */
+  /** A sesh stopped running in the host: it is no longer followed, shows idle and waits for nothing. */
   stopped(seshId: string): void {
     this.watchers.get(seshId)?.stop()
     this.watchers.delete(seshId)
+    if (this.frame?.seshes.some((sesh) => sesh.id === seshId && sesh.waitUntil !== undefined)) {
+      this.frame = {
+        ...this.frame,
+        seshes: this.frame.seshes.map((sesh) => (sesh.id === seshId ? withoutWaitUntil(sesh) : sesh)),
+      }
+      this.emit('changed')
+    }
     if (this.activities.get(seshId) === 'idle') return
     this.activities.set(seshId, 'idle')
     this.emit('changed')
@@ -120,6 +127,11 @@ export class HostSeshes extends EventEmitter<{ changed: [] }> {
     this.watchers.set(sesh.id, watcher)
     watcher.start()
   }
+}
+
+function withoutWaitUntil(sesh: HostSesh): HostSesh {
+  const { waitUntil: _waitUntil, ...rest } = sesh
+  return rest
 }
 
 /** A sesh as the notifier needs it, from what the app said of it. */

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { bookmarkInstructions, browserInstructions, MAX_NAMED_BOOKMARKS } from './instructions'
+import { AGENT_INSTRUCTIONS, bookmarkInstructions, browserInstructions, MAX_NAMED_BOOKMARKS } from './instructions'
 
 describe('bookmarkInstructions', () => {
   it('tells the agent how to list and open bookmarks, and names those for the folder', () => {
@@ -25,5 +25,13 @@ describe('browserInstructions', () => {
     expect(text).toContain('Browsers on this computer: edge, chrome.')
     expect(browserInstructions(['brave'])).toContain('Browsers on this computer: brave.')
     expect(browserInstructions([])).toContain('Browsers on this computer: none found.')
+  })
+})
+
+describe('AGENT_INSTRUCTIONS', () => {
+  it('tells the agent to declare a wait for work outside this computer, and to end it', () => {
+    expect(AGENT_INSTRUCTIONS).toContain('sesh-wait <time> "<what>"')
+    expect(AGENT_INSTRUCTIONS).toContain('doubled')
+    expect(AGENT_INSTRUCTIONS).toContain('sesh-wait --done')
   })
 })

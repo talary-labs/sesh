@@ -28,7 +28,8 @@ uses (a **sesh** is one task's session; its **conversation** is the Claude Code 
   frames are in `src/main/host/protocol.ts`, the app's side is `host-connection.ts`. While no app is connected the host
   follows each sesh's agent events, notifies and shows the tray icon (`src/main/host/tray`).
 - **sesh-open** (`src/main/agent-open/sesh-open.ts`, built as `sesh-open.js`): the command the agent runs to open a
-  page, a Markdown file or a bookmark in its sesh, or to ask which page the user is looking at. It talks to
+  page, a Markdown file or a bookmark in its sesh, to ask which page the user is looking at (`sesh-page`), or to say
+  it waits for work outside this PC (`sesh-wait`). It talks to
   `open-server.ts` in main over a pipe.
 - **Browser extension** (`resources/browser-extension`): puts a sesh's pages in a tab group in Edge or Chrome and
   reports the tabs. The browser starts a native messaging host that relays to main's pipe

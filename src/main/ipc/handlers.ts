@@ -220,6 +220,9 @@ function invokeHandlers({
     'seshes:set-muted': (_event, seshId, muted) => seshes.setMuted(knownSeshId(seshId), bool(muted, 'muted')),
     'seshes:set-keep-awake': (_event, seshId, keepAwake) =>
       seshes.setKeepAwake(knownSeshId(seshId), bool(keepAwake, 'keepAwake')),
+    'seshes:end-wait': (_event, seshId) => {
+      seshes.endWait(openSeshId(seshId))
+    },
     'seshes:show-tab': (_event, tabId) => seshes.showTab(openTabId(tabId)),
     'seshes:busy-terminals': async (_event, seshId) => {
       const busy = await Promise.all(seshes.terminalTabIds(openSeshId(seshId)).map((tabId) => terminals.isBusy(tabId)))

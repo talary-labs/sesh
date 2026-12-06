@@ -64,6 +64,8 @@ export interface InvokeChannels {
   /** Mutes or unmutes a sesh's desktop notifications; the sesh keeps the choice. */
   'seshes:set-muted': { args: [seshId: string, muted: boolean]; result: void }
   'seshes:set-keep-awake': { args: [seshId: string, keepAwake: boolean]; result: void }
+  /** Ends the wait the agent of an open sesh declared. */
+  'seshes:end-wait': { args: [seshId: string]; result: void }
   /** Shows one of an open sesh's tabs: its conversation (the sesh id), a terminal or a Markdown file. */
   'seshes:show-tab': { args: [tabId: string]; result: void }
   /** How many of an open sesh's terminals may be running a command. */
@@ -291,6 +293,7 @@ export interface SeshApi {
     focus: Invoke<'seshes:focus'>
     setMuted: Invoke<'seshes:set-muted'>
     setKeepAwake: Invoke<'seshes:set-keep-awake'>
+    endWait: Invoke<'seshes:end-wait'>
     showTab: Invoke<'seshes:show-tab'>
     busyTerminals: Invoke<'seshes:busy-terminals'>
     shown: Invoke<'seshes:shown'>

@@ -42,6 +42,11 @@ export async function ask<T>(request: () => Promise<T>): Promise<T | undefined> 
   }
 }
 
+/** Ends the wait the agent of a sesh declared, so it no longer keeps the PC awake. */
+export function endSeshWait(seshId: string): void {
+  void ask(() => window.sesh.seshes.endWait(seshId))
+}
+
 /** Runs a request whose failure the user need not see, such as one raced by a sesh closing, and logs the failure. */
 export function quietly(what: string, request: Promise<unknown>): void {
   request.catch((error: unknown) => console.warn(`Could not ${what}:`, error))

@@ -1,8 +1,10 @@
-import { Loader } from 'lucide-react'
+import { Hourglass, Loader, X } from 'lucide-react'
 import { useEffect, useId, useLayoutEffect, useRef, useState, type CSSProperties } from 'react'
 import { createPortal } from 'react-dom'
-import { backgroundTotal, type BackgroundWork } from '../../../shared/sesh'
-import { backgroundText, durationText } from '../../../shared/activity-text'
+import { backgroundJobs, type BackgroundWork } from '../../../shared/sesh'
+import { backgroundText, durationText, waitText } from '../../../shared/activity-text'
+import { endSeshWait } from '../actions'
+import { END_WAIT_TOOLTIP } from './sesh-labels'
 import styles from './ActivityIcon.module.css'
 
 /** How long the list stays after the pointer leaves the mark, so the pointer can move onto it. */
@@ -10,6 +12,7 @@ const LEAVE_MS = 200
 
 interface BackgroundMarkProps {
   background: BackgroundWork
+  seshId: string
   size: number
 }
 
@@ -17,7 +20,7 @@ interface BackgroundMarkProps {
  * The background activity: a slow spinner with the number of jobs still running. Pointing at it, or reaching the row or
  * tab holding it with the keyboard, shows a list of the jobs; screen readers read the list as the row's description.
  */
-export function BackgroundMark({ background, size }: BackgroundMarkProps) {
+export function BackgroundMark({ background, seshId, size }: BackgroundMarkProps) {
   const mark = useRef<HTMLSpanElement>(null)
   const listId = useId()
   const [place, setPlace] = useState<CSSProperties | undefined>()
@@ -80,7 +83,7 @@ export function BackgroundMark({ background, size }: BackgroundMarkProps) {
     }
   }, [shown])
 
-  const total = backgroundTotal(background)
+  const total = backgroundJobs(background)
   return (
     <>
       <span
@@ -100,6 +103,7 @@ export function BackgroundMark({ background, size }: BackgroundMarkProps) {
         <BackgroundList
           id={listId}
           background={background}
+          seshId={seshId}
           place={place}
           onPointerEnter={show}
           onPointerLeave={hide}
@@ -113,16 +117,21 @@ export function BackgroundMark({ background, size }: BackgroundMarkProps) {
 interface BackgroundListProps {
   id: string
   background: BackgroundWork
+  seshId: string
   /** Where it shows; hidden when missing. */
   place: CSSProperties | undefined
   onPointerEnter: () => void
   onPointerLeave: () => void
 }
 
-/** One line for Claude, one per helper agent or other task, and the number of background shells. */
-function BackgroundList({ id, background, place, onPointerEnter, onPointerLeave }: BackgroundListProps) {
+/**
+ * One line for Claude, one for the declared wait with a button to end it, one per helper agent or other task, and the
+ * number of background shells.
+ */
+function BackgroundList({ id, background, seshId, place, onPointerEnter, onPointerLeave }: BackgroundListProps) {
   const now = useNow(place !== undefined)
   const shells = background.commands
+  const { wait } = background
   return (
     <div
       id={id}
@@ -141,6 +150,27 @@ function BackgroundList({ id, background, place, onPointerEnter, onPointerLeave 
         <span className={styles.name}>Claude</span>
         <span className={styles.description}>free</span>
       </div>
+      {wait && (
+        <div className={styles.backgroundRow} data-background-wait>
+          <Hourglass size={12} className={styles.dot} aria-hidden />
+          <span className={styles.description}>{waitText(wait, now)}</span>
+          <button
+            type="button"
+            className={styles.endWait}
+            title={END_WAIT_TOOLTIP}
+            data-end-wait
+            // The list shows in a portal, so its clicks would otherwise reach the row holding the mark.
+            onClick={(event) => {
+              event.stopPropagation()
+              endSeshWait(seshId)
+            }}
+            onPointerDown={(event) => event.stopPropagation()}
+          >
+            <X size={12} aria-hidden />
+            End wait
+          </button>
+        </div>
+      )}
       {background.items.map((item) => (
         <div key={item.id} className={styles.backgroundRow} data-background-item={item.id}>
           <span className={styles.dot} aria-hidden>

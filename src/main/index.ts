@@ -12,6 +12,7 @@ import { AgentMarkdown } from './agent-open/agent-markdown'
 import { AgentPages } from './agent-open/agent-pages'
 import { AgentRequests } from './agent-open/agent-requests'
 import { AgentThisPage } from './agent-open/agent-this-page'
+import { AgentWaits } from './agent-open/agent-waits'
 import { openChannel } from './agent-open/open-channel'
 import { AGENT_INSTRUCTIONS, bookmarkInstructions, browserInstructions } from './agent-open/instructions'
 import { BookmarkStore } from './bookmarks/bookmark-store'
@@ -184,6 +185,7 @@ void app.whenReady().then(() => {
       bookmarks: (seshId, target, { args }) => agentBookmarks.list(seshId, target, args),
       'suggest-bookmark': (seshId, target, { args }) => agentBookmarks.suggest(seshId, target, args),
       'this-page': (seshId) => agentThisPage.handle(seshId),
+      wait: (seshId, target, { args }) => Promise.resolve(agentWaits.handle(seshId, target, args)),
     },
     report: notices.report,
   })
@@ -212,6 +214,11 @@ void app.whenReady().then(() => {
             bookmarkInstructions(bookmarks.applicable(folder).map(({ item }) => item.name)),
         }
       : {}),
+  })
+  const agentWaits = new AgentWaits({
+    limit: () => settings.get().longestWait,
+    keepsAwake: (seshId) => settings.get().keepAwake || (seshes.get(seshId)?.keepAwake ?? false),
+    seshes,
   })
   const bookmarkStore = new BookmarkStore(userData, notices.report)
   const recentBookmarks = new RecentStore(userData, notices.report)

@@ -1,6 +1,6 @@
 import type { BrowserId } from '../../shared/browsers'
 
-/** What every conversation in a sesh is told about opening pages and Markdown files and the page in view, at its start and on clearing. */
+/** What every conversation in a sesh is told about opening pages and Markdown files, the page in view and waits, at its start and on clearing. */
 export const AGENT_INSTRUCTIONS = `You are running inside sesh, which shows web pages as windows that belong to this session.
 When the user should see a web page (a work item, a pull request, a pipeline run, a review or tool page, or any page a
 tool gives you the address of), run \`sesh-open <address>\` with your shell tool, as well as writing the link. sesh
@@ -13,6 +13,10 @@ When the user means a page they are looking at ("this ticket", "this PR", "this 
 \`sesh-page\`. It prints the page's title and address if the user's settings allow it; sesh may ask the user first, so
 it can take a while. sesh does not read pages: to read or use the page, use the Claude browser extension on that
 address.
+When you end your turn to wait for something that runs outside this computer (a CI run, a deploy, a review), first run
+\`sesh-wait <time> "<what>"\`, for example \`sesh-wait 90m "CI run on GitHub"\`, with your guess of the time doubled
+for safety. sesh then counts the sesh as working, so the user's PC stays awake if they chose that. Run
+\`sesh-wait --done\` when the wait is over or you carry on.
 `
 
 /** What every conversation in a sesh is told about naming a browser, listing the browsers installed. */

@@ -239,7 +239,11 @@ function ActiveEntry({
           onMenu({ kind: 'sesh', sesh, section: 'active' }, menuAnchor(event))
         }}
       >
-        {agent ? <ActivityIcon activity={agent} background={background} /> : <StatusIcon status={status} />}
+        {agent ? (
+          <ActivityIcon activity={agent} background={background} seshId={sesh.id} />
+        ) : (
+          <StatusIcon status={status} />
+        )}
         <SeshNames sesh={sesh} classes={styles} />
         <LargeMemory bytes={bytes} />
         {floating && <PictureInPicture2 size={14} className={styles.floatingMark} aria-label={FLOATING_TEXT} />}

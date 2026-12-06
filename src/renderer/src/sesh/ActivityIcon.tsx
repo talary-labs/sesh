@@ -14,6 +14,8 @@ interface ActivityIconProps {
   activity: ShownActivity
   /** What the agent still runs in the background, for the background activity. */
   background?: BackgroundWork
+  /** The sesh it shows, so its declared wait can be ended from the background list. */
+  seshId: string
   size?: number
 }
 
@@ -21,8 +23,8 @@ interface ActivityIconProps {
  * What an open sesh's agent does: working on a turn, waiting for the user, done with a turn not looked at yet, or free
  * while its background work runs. For any row or tab that shows an open sesh.
  */
-export function ActivityIcon({ activity, background = NO_BACKGROUND_WORK, size = 14 }: ActivityIconProps) {
-  if (activity === 'background') return <BackgroundMark background={background} size={size} />
+export function ActivityIcon({ activity, background = NO_BACKGROUND_WORK, seshId, size = 14 }: ActivityIconProps) {
+  if (activity === 'background') return <BackgroundMark background={background} seshId={seshId} size={size} />
   const { icon: Icon, className } = ICONS[activity]
   return <Icon size={size} className={className} role="img" aria-label={activityText(activity)} />
 }

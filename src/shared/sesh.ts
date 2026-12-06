@@ -26,6 +26,47 @@ export interface Sesh {
   muted?: boolean
   /** Whether the PC stays awake while the sesh works, even when the setting is off. Off when not set. */
   keepAwake?: boolean
+  /** What the agent said it waits for outside this PC; gone once the wait ends. */
+  wait?: AgentWait
+}
+
+/** A wait the agent declared for work outside this PC, such as a CI run. Times are in milliseconds since 1970. */
+export interface AgentWait {
+  until: number
+  startedAt: number
+  /** What it waits for, in the agent's words. */
+  reason?: string
+}
+
+/** The longest text kept of what a wait is for. */
+export const MAX_WAIT_REASON_LENGTH = 200
+
+/** The shortest wait sesh counts. */
+export const MIN_WAIT_MS = 60_000
+
+/** What a wait is for, on one line and cut to `MAX_WAIT_REASON_LENGTH`; undefined when nothing is left. */
+export function waitReason(text: string | undefined): string | undefined {
+  const reason = text?.replace(/\s+/g, ' ').trim().slice(0, MAX_WAIT_REASON_LENGTH).trim()
+  return reason || undefined
+}
+
+/** The sesh without its declared wait. */
+export function withoutWait(sesh: Sesh): Sesh {
+  const { wait: _wait, ...rest } = sesh
+  return rest
+}
+
+/** Whether a value is a wait as sesh keeps it. */
+export function isAgentWait(value: unknown): value is AgentWait {
+  if (typeof value !== 'object' || value === null) return false
+  const { until, startedAt, reason } = value as Record<string, unknown>
+  return (
+    typeof until === 'number' &&
+    Number.isFinite(until) &&
+    typeof startedAt === 'number' &&
+    Number.isFinite(startedAt) &&
+    (reason === undefined || (typeof reason === 'string' && reason.length <= MAX_WAIT_REASON_LENGTH))
+  )
 }
 
 /** Whether a sesh's conversation is still running. Not persisted: it only exists while sesh runs. */
@@ -74,6 +115,8 @@ export interface BackgroundWork {
   other: number
   /** The helpers, idle ones too, and other tasks, oldest first; commands are only counted. */
   items: BackgroundItem[]
+  /** The wait the agent declared, while one runs. */
+  wait?: AgentWait
 }
 
 export const NO_BACKGROUND_WORK: BackgroundWork = { agents: 0, commands: 0, other: 0, items: [] }
@@ -82,12 +125,17 @@ export function backgroundTotal(work: BackgroundCounts): number {
   return work.agents + work.commands + work.other
 }
 
+/** How many background jobs run, a declared wait counting as one. */
+export function backgroundJobs(work: BackgroundCounts & Pick<BackgroundWork, 'wait'>): number {
+  return backgroundTotal(work) + (work.wait ? 1 : 0)
+}
+
 /** An activity sesh shows an icon for; background means the agent is free while its background work runs. */
 export type ShownActivity = Exclude<AgentActivity, 'idle'> | 'background'
 
 /**
- * The activity to show for a sesh: none while its conversation is not running. Background work shows only when nothing
- * else does.
+ * The activity to show for a sesh: none while its conversation is not running. Background work, a declared wait
+ * included, shows only when nothing else does.
  */
 export function shownActivity(
   status: ConversationStatus | undefined,
@@ -96,7 +144,7 @@ export function shownActivity(
 ): ShownActivity | undefined {
   if (status?.state !== 'running') return undefined
   if (activity !== 'idle') return activity
-  return backgroundTotal(background) > 0 ? 'background' : undefined
+  return backgroundJobs(background) > 0 ? 'background' : undefined
 }
 
 /** Whether the sesh's conversation tab has a terminal screen to show. */

@@ -1,5 +1,12 @@
 import { BROWSER_IDS, isBrowserId } from '../../shared/browsers'
-import { DEFAULT_SETTINGS, clampFontSize, isAgentOpenChoice, isCloseChoice, type Settings } from '../../shared/settings'
+import {
+  DEFAULT_SETTINGS,
+  clampFontSize,
+  isAgentOpenChoice,
+  isCloseChoice,
+  isWaitLimit,
+  type Settings,
+} from '../../shared/settings'
 
 /** How one setting is checked and cleaned, wherever it comes from: the saved file or the renderer. */
 interface SettingField<T> {
@@ -53,6 +60,7 @@ export const SETTING_FIELDS: { [K in keyof Settings]: SettingField<Settings[K]> 
   quietNotifications: onOff,
   notificationsThisSeshOnly: onOff,
   keepAwake: onOff,
+  longestWait: { is: isWaitLimit, expected: '30m, 1h, 2h, 4h, 8h or 12h' },
   whenClosingWithSeshes: { is: isCloseChoice, expected: 'ask, keep or stop' },
 }
 

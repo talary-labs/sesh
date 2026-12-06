@@ -144,7 +144,7 @@ export function SeshTabs({ openSesh, floatingTabIds, webWindows, bookmarks }: Se
           <span className={styles.label} data-tab-label>
             {tab.label}
           </span>
-          {tabActivity && <ActivityIcon activity={tabActivity} background={background} size={12} />}
+          {tabActivity && <ActivityIcon activity={tabActivity} background={background} seshId={sesh.id} size={12} />}
           {floating && <PictureInPicture2 size={12} className={styles.mark} aria-label={FLOATING_TEXT} />}
           {tab.kind === 'web' && (
             <AppWindow

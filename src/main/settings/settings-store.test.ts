@@ -58,6 +58,13 @@ describe('SettingsStore', () => {
     }
   })
 
+  it('keeps the longest wait, and takes the default for one it does not know', () => {
+    expect(store().get().longestWait).toBe('2h')
+    store().update({ longestWait: '8h' })
+    expect(store().get().longestWait).toBe('8h')
+    expect(store().update({ longestWait: '3h' as never }).longestWait).toBe('2h')
+  })
+
   it("minimises other seshes' web windows unless turned off, and keeps the choice", () => {
     expect(store().get().stepBackOtherWebWindows).toBe(true)
     store().update({ stepBackOtherWebWindows: false })

@@ -91,6 +91,8 @@ GitHub Actions run two workflows from `.github/workflows/`:
 
 Stored build files count against the account's 0.5 GB of Actions storage for every hour they are kept. The packaged
 files are therefore kept for 1 day, because the release holds them for good, and test traces for 7 days.
+A push that changes only `docs/`, `openspec/`, Markdown files or the license since the last release runs the checks but
+packages and releases nothing. Start the workflow by hand from the Actions tab to package anyway.
 
 ## Environment variables
 

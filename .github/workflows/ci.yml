@@ -30,10 +30,35 @@ jobs:
       - run: npm test
       - run: npm run build
 
+  changes:
+    name: Is there something to release?
+    if: github.event_name != 'pull_request'
+    runs-on: ubuntu-latest
+    outputs:
+      package: ${{ steps.changed.outputs.package }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      # Compared with the last release, not the last push, so a change whose own run did not release is not lost.
+      - name: Look for changes outside the docs since the last release
+        id: changed
+        shell: bash
+        run: |
+          package=true
+          last="$(git describe --tags --abbrev=0 --match 'v*' 2> /dev/null || true)"
+          if [ "$GITHUB_EVENT_NAME" = push ] && [ -n "$last" ]; then
+            if ! git diff --name-only "$last" HEAD | grep -qvE '^(docs|openspec)/|\.md$|^LICENSE$'; then
+              package=false
+              echo "Only docs changed since $last: nothing to package."
+            fi
+          fi
+          echo "package=$package" >> "$GITHUB_OUTPUT"
+
   package:
     name: Package (${{ matrix.os }})
-    needs: checks
-    if: github.event_name != 'pull_request'
+    needs: [checks, changes]
+    if: github.event_name != 'pull_request' && needs.changes.outputs.package == 'true'
     strategy:
       fail-fast: false
       matrix:

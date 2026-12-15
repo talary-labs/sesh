@@ -55,10 +55,49 @@ jobs:
           fi
           echo "package=$package" >> "$GITHUB_OUTPUT"
 
-  package:
-    name: Package (${{ matrix.os }})
+  # The release starts hidden and takes the files straight from the package jobs, so no build file is kept as a
+  # workflow artifact: those count against the account's Actions storage.
+  draft:
+    name: Start the release
     needs: [checks, changes]
     if: github.event_name != 'pull_request' && needs.changes.outputs.package == 'true'
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    outputs:
+      version: ${{ steps.version.outputs.version }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      # The first two numbers come from package.json. Each commit on main gets the next third number, so every release
+      # is numbered higher than the one before.
+      - name: Work out the version
+        id: version
+        shell: bash
+        run: |
+          version="$(node -p "require('./package.json').version.split('.').slice(0, 2).join('.')").$(git rev-list --count HEAD)"
+          echo "version=$version" >> "$GITHUB_OUTPUT"
+      - name: Create the hidden release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+          VERSION: ${{ steps.version.outputs.version }}
+          SUBJECT: ${{ github.event.head_commit.message }}
+        run: |
+          tag="v$VERSION"
+          if [ "$(gh release view "$tag" --json isDraft --jq .isDraft 2> /dev/null)" = false ]; then
+            echo "Release $tag is already published."
+            exit 1
+          fi
+          # A hidden release left by an earlier run of this commit.
+          gh release delete "$tag" --yes 2> /dev/null || true
+          notes="$(printf '%s\n' "$SUBJECT" | head -n 1)"
+          gh release create "$tag" --draft --target "$GITHUB_SHA" --title "sesh $VERSION" --notes "$notes"
+
+  package:
+    name: Package (${{ matrix.os }})
+    needs: draft
     strategy:
       fail-fast: false
       matrix:
@@ -66,26 +105,21 @@ jobs:
           - os: windows-latest
             target: --win
             app: dist/win-unpacked/sesh.exe
+            files: dist/*.exe out/browser-extension/*.zip
           - os: ubuntu-latest
             target: --linux
             app: dist/linux-unpacked/sesh
+            files: dist/*.AppImage
             # A virtual screen, as the runner has none.
             screen: xvfb-run -a
     runs-on: ${{ matrix.os }}
+    permissions:
+      contents: write
     steps:
       - uses: actions/checkout@v4
-        with:
-          fetch-depth: 0
       - uses: ./.github/actions/setup
-      # The first two numbers come from package.json. Each commit on main gets the next third number, so every release
-      # is numbered higher than the one before.
       - name: Set the version
-        id: version
-        shell: bash
-        run: |
-          version="$(node -p "require('./package.json').version.split('.').slice(0, 2).join('.')").$(git rev-list --count HEAD)"
-          npm version "$version" --no-git-tag-version --allow-same-version
-          echo "version=$version" >> "$GITHUB_OUTPUT"
+        run: npm version "${{ needs.draft.outputs.version }}" --no-git-tag-version --allow-same-version
       - run: npm run build
       - run: npx electron-builder ${{ matrix.target }}
       - name: Let the packaged sandbox helper run (Linux)
@@ -102,49 +136,52 @@ jobs:
       - name: Pack the browser extension
         if: runner.os == 'Windows'
         run: npm run extension:zip
-      - uses: actions/upload-artifact@v4
-        with:
-          name: sesh-${{ runner.os }}
-          # The release holds these files for good; this copy only carries them to the Release job.
-          retention-days: 1
-          if-no-files-found: error
-          path: |
-            dist/*.exe
-            dist/*.AppImage
-            out/browser-extension/*.zip
+      - name: Add the files to the release
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+        run: gh release upload "v${{ needs.draft.outputs.version }}" ${{ matrix.files }} --clobber
       - uses: actions/upload-artifact@v4
         if: failure()
+        # Traces are a help, not a need: the storage may be full.
+        continue-on-error: true
         with:
           name: smoke-traces-${{ runner.os }}
           retention-days: 7
           path: test-results/
-    outputs:
-      version: ${{ steps.version.outputs.version }}
 
   release:
     name: Release
-    needs: package
+    needs: [draft, package]
+    # A run started by hand leaves the release hidden, for its starter to publish or delete.
     if: github.event_name == 'push' && github.ref == 'refs/heads/main'
     runs-on: ubuntu-latest
     permissions:
       contents: write
     steps:
-      - uses: actions/download-artifact@v4
-        with:
-          path: files
-          merge-multiple: true
       - name: Publish the release
         env:
           GH_TOKEN: ${{ github.token }}
           GH_REPO: ${{ github.repository }}
-          VERSION: ${{ needs.package.outputs.version }}
-          SUBJECT: ${{ github.event.head_commit.message }}
+          TAG: v${{ needs.draft.outputs.version }}
         run: |
-          tag="v$VERSION"
-          if gh release view "$tag" > /dev/null 2>&1; then
-            echo "Release $tag already exists."
-            exit 0
+          files="$(gh release view "$TAG" --json assets --jq '.assets | length')"
+          if [ "$files" != 3 ]; then
+            echo "Release $TAG has $files files, not the installer, the AppImage and the extension zip."
+            exit 1
           fi
-          notes="$(printf '%s\n' "$SUBJECT" | head -n 1)"
-          find files -type f \( -name '*.exe' -o -name '*.AppImage' -o -name '*.zip' \) -print0 |
-            xargs -0 gh release create "$tag" --target "$GITHUB_SHA" --title "sesh $VERSION" --notes "$notes"
+          gh release edit "$TAG" --draft=false --latest
+
+  discard:
+    name: Remove the hidden release
+    needs: [draft, package, release]
+    if: always() && needs.draft.result == 'success' && (needs.package.result != 'success' || needs.release.result == 'failure')
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+        run: gh release delete "v${{ needs.draft.outputs.version }}" --yes

@@ -89,10 +89,12 @@ GitHub Actions run two workflows from `.github/workflows/`:
   screen with a window manager (`openbox`); both systems use a 1920 by 1080 screen. On GitHub only, a test that fails
   runs once more and is reported as flaky when it then passes.
 
-Stored build files count against the account's 0.5 GB of Actions storage for every hour they are kept. The packaged
-files are therefore kept for 1 day, because the release holds them for good, and test traces for 7 days.
+Stored build files count against the account's 0.5 GB of Actions storage for every hour they are kept, so the workflow
+stores none. It creates the release hidden (a draft), each package job adds its files to it, and it is published when
+all three files are there. A run that fails removes its hidden release. Test traces are kept for 7 days.
 A push that changes only `docs/`, `openspec/`, Markdown files or the license since the last release runs the checks but
-packages and releases nothing. Start the workflow by hand from the Actions tab to package anyway.
+packages and releases nothing. Start the workflow by hand from the Actions tab to package anyway: that run leaves its release hidden, to publish or
+delete on the Releases page.
 
 ## Environment variables
 

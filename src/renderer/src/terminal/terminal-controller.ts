@@ -63,7 +63,7 @@ export class TerminalController {
   ) {
     const links = {
       activate: (event: MouseEvent, uri: string) => this.openLink(event, uri),
-      hover: (_event: MouseEvent, uri: string) => (this.container.title = `Ctrl+click to open ${uri} in your browser`),
+      hover: (_event: MouseEvent, uri: string) => (this.container.title = `Ctrl+click to open ${uri}`),
       leave: () => this.container.removeAttribute('title'),
     }
     this.terminal = new Terminal({
@@ -267,7 +267,8 @@ export class TerminalController {
   }
 
   private openLink(event: MouseEvent, uri: string): void {
-    if ((event.ctrlKey || event.metaKey) && /^https?:/i.test(uri)) void window.sesh.openExternal(uri)
+    if ((event.ctrlKey || event.metaKey) && /^https?:/i.test(uri))
+      void window.sesh.terminal.openLink(this.options.tabId, uri)
   }
 
   private listen<K extends keyof HTMLElementEventMap>(

@@ -18,6 +18,7 @@ function setup(choice: AgentOpenChoice = 'always', alreadyOpen: string[] = []) {
     window: { id: 'w', seshId, address, browser: browser ?? 'edge', openedAt: 0 },
   })
   const requests = new AgentRequests()
+  const clock = { now: 0 }
   const pages = new AgentPages({
     requests,
     choice: () => settings.choice,
@@ -39,9 +40,11 @@ function setup(choice: AgentOpenChoice = 'always', alreadyOpen: string[] = []) {
       return Promise.resolve()
     },
     shown: (seshId, address) => shown.push(`${seshId} ${address}`),
+    now: () => clock.now,
   })
   return {
     pages,
+    clock,
     shown,
     requests,
     settings,
@@ -53,6 +56,97 @@ function setup(choice: AgentOpenChoice = 'always', alreadyOpen: string[] = []) {
 }
 
 describe('AgentPages', () => {
+  it('opens a link the user clicked in the sesh with no question, also with Ask first', async () => {
+    const { pages, opened, requests, shown } = setup('ask')
+    await pages.openClicked('a', 'https://example.com/docs')
+    expect(opened).toEqual([['a', 'https://example.com/docs']])
+    expect(requests.list()).toEqual([])
+    expect(shown).toEqual(['a https://example.com/docs'])
+  })
+
+  it('opens a clicked link outside sesh with Never', async () => {
+    const { pages, opened, outside } = setup('never')
+    await pages.openClicked('a', 'https://example.com/docs')
+    expect(outside).toEqual(['https://example.com/docs'])
+    expect(opened).toEqual([])
+  })
+
+  it('brings a clicked link that is already open forward instead of opening it again', async () => {
+    const { pages, opened, outside, shown } = setup('always', ['edge https://example.com/docs'])
+    await pages.openClicked('a', 'https://example.com/docs')
+    expect(opened).toEqual([])
+    expect(outside).toEqual([])
+    expect(shown).toEqual(['a https://example.com/docs'])
+  })
+
+  it('opens a clicked link outside sesh when the sesh cannot take it', async () => {
+    const { pages, outside, failWith } = setup()
+    failWith(() => ({
+      outcome: 'problem',
+      problem: { kind: 'browser-not-found', message: 'Microsoft Edge was not found.' },
+    }))
+    await pages.openClicked('a', 'https://example.com/docs')
+    expect(outside).toEqual(['https://example.com/docs'])
+  })
+
+  it('lets the agent open a page whose click failed to open', async () => {
+    const { pages, opened, failWith } = setup()
+    failWith(() => {
+      throw new Error('no browser')
+    })
+    await expect(pages.openClicked('a', 'https://example.com/docs')).rejects.toThrow('no browser')
+    failWith((seshId, address) => ({
+      outcome: 'opened',
+      window: { id: 'w', seshId, address, browser: 'edge', openedAt: 0 },
+    }))
+    expect(await pages.handle('a', 'https://example.com/docs')).toMatchObject({ outcome: 'opened' })
+    expect(opened).toHaveLength(2)
+  })
+
+  it('counts the two seconds from when a clicked page has opened', async () => {
+    const { pages, opened, clock, failWith } = setup()
+    failWith((seshId, address) => {
+      clock.now = 5000
+      return { outcome: 'opened', window: { id: 'w', seshId, address, browser: 'edge', openedAt: 0 } }
+    })
+    await pages.openClicked('a', 'https://example.com/docs')
+    clock.now = 6999
+    expect(await pages.handle('a', 'https://example.com/docs')).toMatchObject({ outcome: 'already-open' })
+    expect(opened).toHaveLength(1)
+  })
+
+  it('knows a clicked page when the agent writes its address another way', async () => {
+    const { pages, opened } = setup()
+    await pages.openClicked('a', 'HTTPS://Example.com:443/docs')
+    expect(await pages.handle('a', 'example.com/docs')).toMatchObject({ outcome: 'already-open' })
+    expect(opened).toHaveLength(1)
+  })
+
+  it.each(['always', 'ask', 'never'] as const)(
+    'does not open a page again that the user just clicked, with %s',
+    async (choice) => {
+      const { pages, opened, outside, requests, clock } = setup(choice)
+      await pages.openClicked('a', 'https://example.com/docs')
+      clock.now = 1999
+      expect(await pages.handle('a', 'example.com/docs')).toEqual({
+        outcome: 'already-open',
+        message: 'The user opened https://example.com/docs from the terminal.',
+      })
+      expect(opened.length + outside.length).toBe(1)
+      expect(requests.list()).toEqual([])
+    },
+  )
+
+  it('opens a clicked page again for the agent after two seconds, and at once for another sesh', async () => {
+    const { pages, outside, clock } = setup('never')
+    await pages.openClicked('a', 'https://example.com/docs')
+    await pages.handle('b', 'https://example.com/docs')
+    expect(outside).toHaveLength(2)
+    clock.now = 2000
+    await pages.handle('a', 'https://example.com/docs')
+    expect(outside).toHaveLength(3)
+  })
+
   it('opens a page in the sesh by default', async () => {
     const { pages, opened } = setup()
     expect(await pages.handle('a', 'example.com')).toEqual({

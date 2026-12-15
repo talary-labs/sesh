@@ -75,6 +75,7 @@ const api: SeshApi = {
     resize: (viewId, cols, rows) => send('terminal:resize', viewId, cols, rows),
     showContextMenu: (hasSelection) => invoke('terminal:context-menu', hasSelection),
     paste: () => invoke('terminal:paste'),
+    openLink: (tabId, url) => invoke('terminal:open-link', tabId, url),
     onOutput: (listener) => on('terminal:output', listener),
     onFocus: (listener) => on('terminal:focus', listener),
   },
@@ -158,7 +159,6 @@ const api: SeshApi = {
   clipboard: {
     writeText: (text) => invoke('clipboard:write-text', text),
   },
-  openExternal: (url) => invoke('shell:open-external', url),
   openFolder: (folder) => invoke('shell:open-folder', folder),
   platform: process.platform,
   pathForFile: (file) => webUtils.getPathForFile(file),

@@ -184,7 +184,7 @@ export const TERMINAL_KEYS: KeyHelp[] = [
   { keys: 'Ctrl+Shift+C / Ctrl+Shift+V', description: 'Copy and paste, as in other terminals' },
   { keys: 'Right-click', description: 'Copy and paste menu' },
   { keys: 'Drop files', description: 'Drag files onto a terminal to paste their paths' },
-  { keys: 'Ctrl+click', description: 'Open a web link in your browser' },
+  { keys: 'Ctrl+click', description: 'Open a web link with the pages of its sesh' },
   { keys: 'Esc, Tab, arrows, Shift+Enter', description: 'Go to the agent, as in any terminal' },
 ]
 

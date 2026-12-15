@@ -15,11 +15,45 @@ export interface AgentPagesOptions {
   requests: Pick<AgentRequests, 'add'>
   /** A page was shown, in the sesh or outside it, that no bookmark opened. */
   shown?(seshId: string, address: string): void
+  /** The time in milliseconds; the system clock when left out. */
+  now?(): number
 }
+
+/** A link the user clicked and the same page asked for by a tool within this time are one open, not two. */
+const SAME_OPEN_MS = 2000
 
 /** Pages the agent and tools in a sesh ask to open, handled as the user's setting says. */
 export class AgentPages {
+  /** When the user last clicked each link, by sesh and address. */
+  private readonly clicked = new Map<string, number>()
+
   constructor(private readonly options: AgentPagesOptions) {}
+
+  /**
+   * Opens a link the user clicked in one of a sesh's terminals, as the setting says but with no question: the click is
+   * the user's yes.
+   */
+  async openClicked(seshId: string, target: string): Promise<void> {
+    const address = webAddress(target)
+    if (!address) return
+    const now = this.now()
+    for (const [key, at] of this.clicked) if (now - at >= SAME_OPEN_MS) this.clicked.delete(key)
+    const key = clickKey(seshId, address)
+    this.clicked.set(key, now)
+    try {
+      const inSesh = this.options.choice() !== 'never'
+      if (!inSesh || !this.options.web.showOpen(seshId, address)) {
+        const opened = inSesh && (await this.options.web.open(seshId, address)).outcome === 'opened'
+        if (!opened) await this.options.openOutside(address)
+      }
+    } catch (error) {
+      this.clicked.delete(key)
+      throw error
+    }
+    // A slow browser start must not use up the time in which the agent's copy counts as this click.
+    this.clicked.set(key, this.now())
+    this.options.shown?.(seshId, address)
+  }
 
   /**
    * Opens, asks about or hands on a page for a sesh, and says what came of it. `browserName` is the browser the agent
@@ -34,6 +68,9 @@ export class AgentPages {
     const address = webAddress(target)
     if (!address) return { outcome: 'problem', message: notWebAddressMessage(target) }
     const named = label ? `${label} (${address})` : address
+    if (this.justClicked(seshId, address)) {
+      return { outcome: 'already-open', message: `The user opened ${named} from the terminal.` }
+    }
     const choice = this.options.choice()
     if (choice === 'never') {
       await this.options.openOutside(address)
@@ -70,6 +107,15 @@ export class AgentPages {
     }
   }
 
+  private justClicked(seshId: string, address: string): boolean {
+    const at = this.clicked.get(clickKey(seshId, address))
+    return at !== undefined && this.now() - at < SAME_OPEN_MS
+  }
+
+  private now(): number {
+    return this.options.now?.() ?? Date.now()
+  }
+
   /** The user agreed to a page: it opens in its sesh. Resolves to why it did not, or undefined. */
   async accept(request: AgentRequest): Promise<string | undefined> {
     const result = await this.options.web.open(request.seshId, request.target, request.browser)
@@ -77,6 +123,10 @@ export class AgentPages {
     if (!request.label) this.options.shown?.(request.seshId, result.window.address)
     return undefined
   }
+}
+
+function clickKey(seshId: string, address: string): string {
+  return `${seshId} ${address}`
 }
 
 /**

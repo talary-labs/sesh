@@ -39,22 +39,14 @@ test('Escape reaches the agent', async ({ sesh, dirs }) => {
   await sesh.waitForScreen(seshId, '[Escape]')
 })
 
-test('Ctrl+click on a web link opens it in the browser, a named link too, with no warning', async ({ sesh, dirs }) => {
+test('Ctrl+click on a web link opens it in the sesh, a named link too, with no warning', async ({ sesh, dirs }) => {
   const seshId = await sesh.startSesh(folder(dirs, 'support'))
-  await sesh.app.evaluate(({ shell }) => {
-    const opened: string[] = []
-    ;(globalThis as { opened?: string[] }).opened = opened
-    shell.openExternal = (url) => {
-      opened.push(url)
-      return Promise.resolve()
-    }
-  })
   const dialogs: string[] = []
   sesh.page.on('dialog', (dialog) => {
     dialogs.push(dialog.message())
     void dialog.dismiss()
   })
-  const opened = () => sesh.app.evaluate(() => (globalThis as { opened?: string[] }).opened)
+  const opened = () => sesh.webAddresses(seshId)
 
   await sesh.enter('/link')
   await sesh.waitForScreen(seshId, 'See https://example.com/docs')

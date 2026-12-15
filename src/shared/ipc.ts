@@ -110,6 +110,8 @@ export interface InvokeChannels {
   'terminal:context-menu': { args: [hasSelection: boolean]; result: TerminalMenuChoice }
   /** Pastes the clipboard into what has the keyboard in the calling window, as Ctrl+V does. */
   'terminal:paste': { args: []; result: void }
+  /** Opens a link the user clicked in a tab's terminal, with the pages of that tab's sesh. */
+  'terminal:open-link': { args: [tabId: string, url: string]; result: void }
   /**
    * Lets the user pick a Markdown file, starting in the sesh's folder, and shows it as a tab of the sesh. Resolves to
    * its tab id, or null when the user cancels.
@@ -127,7 +129,6 @@ export interface InvokeChannels {
   'settings:update': { args: [patch: SettingsPatch]; result: Settings }
   'settings:zoom': { args: [step: ZoomStep]; result: Settings }
   'clipboard:write-text': { args: [text: string]; result: void }
-  'shell:open-external': { args: [url: string]; result: void }
   /** Opens a folder sesh lists or has pinned in the file manager. Resolves to why it could not, or null. */
   'shell:open-folder': { args: [folder: string]; result: string | null }
   /** Opens a web address for an open sesh in a new browser window it owns. */
@@ -338,6 +339,7 @@ export interface SeshApi {
     resize: Send<'terminal:resize'>
     showContextMenu: Invoke<'terminal:context-menu'>
     paste: Invoke<'terminal:paste'>
+    openLink: Invoke<'terminal:open-link'>
     onOutput: On<'terminal:output'>
     onFocus: On<'terminal:focus'>
   }
@@ -421,7 +423,6 @@ export interface SeshApi {
   clipboard: {
     writeText: Invoke<'clipboard:write-text'>
   }
-  openExternal: Invoke<'shell:open-external'>
   openFolder: Invoke<'shell:open-folder'>
   /** The operating system sesh runs on, as Node names it. */
   platform: string

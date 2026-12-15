@@ -4,7 +4,6 @@ import {
   clipboard,
   dialog,
   ipcMain,
-  shell,
   type IpcMainEvent,
   type IpcMainInvokeEvent,
   type OpenDialogOptions,
@@ -25,6 +24,7 @@ import type { CloseAnswer, InvokeChannel, InvokeResult, SendChannels, TerminalMe
 import { MARKDOWN_EXTENSIONS } from '../../shared/markdown'
 import type { LaunchResult } from '../../shared/sesh'
 import { knownFolder } from '../../shared/folders'
+import { seshIdOfTab } from '../../shared/tabs'
 import type { ListLayoutStore } from '../list/list-layout-store'
 import type { SeshList } from '../list/sesh-list'
 import type { Notices } from '../app/notices'
@@ -259,6 +259,7 @@ function invokeHandlers({
     'terminals:busy': (_event, tabId) => terminals.isBusy(openTabId(tabId)),
     'terminal:context-menu': (event, hasSelection) => showTerminalMenu(event, bool(hasSelection, 'hasSelection')),
     'terminal:paste': (event) => event.sender.paste(),
+    'terminal:open-link': (_event, tabId, url) => agentPages.openClicked(seshIdOfTab(openTabId(tabId)), webUrl(url)),
     'markdown:pick-and-open': async (event, seshId) => {
       const id = openSeshId(seshId)
       const filePath = await pickMarkdownFile(event, seshes.folderOf(id))
@@ -280,7 +281,6 @@ function invokeHandlers({
     'settings:update': (_event, patch) => settings.update(settingsPatch(patch)),
     'settings:zoom': (_event, step) => settings.zoom(zoomStep(step)),
     'clipboard:write-text': (_event, value) => clipboard.writeText(text(value, 'text')),
-    'shell:open-external': (_event, url) => shell.openExternal(webUrl(url)),
     'shell:open-folder': async (_event, value) => {
       const requested = text(value, 'folder', MAX_PATH_LENGTH)
       const known = [

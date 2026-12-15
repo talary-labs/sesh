@@ -65,4 +65,5 @@ jobs:
         if: failure()
         with:
           name: e2e-traces-${{ runner.os }}
+          retention-days: 7
           path: test-results/

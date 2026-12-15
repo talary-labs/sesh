@@ -80,6 +80,8 @@ jobs:
       - uses: actions/upload-artifact@v4
         with:
           name: sesh-${{ runner.os }}
+          # The release holds these files for good; this copy only carries them to the Release job.
+          retention-days: 1
           if-no-files-found: error
           path: |
             dist/*.exe
@@ -89,6 +91,7 @@ jobs:
         if: failure()
         with:
           name: smoke-traces-${{ runner.os }}
+          retention-days: 7
           path: test-results/
     outputs:
       version: ${{ steps.version.outputs.version }}

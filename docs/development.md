@@ -89,6 +89,9 @@ GitHub Actions run two workflows from `.github/workflows/`:
   screen with a window manager (`openbox`); both systems use a 1920 by 1080 screen. On GitHub only, a test that fails
   runs once more and is reported as flaky when it then passes.
 
+Stored build files count against the account's 0.5 GB of Actions storage for every hour they are kept. The packaged
+files are therefore kept for 1 day, because the release holds them for good, and test traces for 7 days.
+
 ## Environment variables
 
 | Variable | Use |

@@ -137,12 +137,12 @@ test('What’s new shows only what the installed version has, marks an update, a
   dirs,
 }) => {
   const all = features()
-  const older = all.filter(({ version }) => Number(version.split('.')[2]) <= 30)
-  const first = await launchSesh(dirs, undefined, { SESH_FAKE_VERSION: '1.0.30' })
+  const older = all.filter(({ version }) => Number(version.split('.')[2]) <= 31)
+  const first = await launchSesh(dirs, undefined, { SESH_FAKE_VERSION: '1.0.31' })
   await openWhatsNew(first)
   await expect(dialog(first.page).locator('[data-note]')).toHaveCount(older.length)
-  await expect(dialog(first.page).locator('[data-note^="1.0.31/"]')).toHaveCount(0)
-  const shown = older.find(({ version }) => version === '1.0.30')?.key ?? ''
+  await expect(dialog(first.page).locator('[data-note^="1.0.32/"]')).toHaveCount(0)
+  const shown = older[0]?.key ?? ''
   await pageShown(first.page, shown)
   await first.page.keyboard.press('Escape')
   await expect(helpButton(first)).toHaveAttribute('data-whats-new', 'false')
@@ -151,14 +151,14 @@ test('What’s new shows only what the installed version has, marks an update, a
   // After an update, with no connection: the dot is back, and the copy sesh kept opens, on the newest feature not seen.
   const nowhere = path.join(dirs.root, 'no-notes')
   mkdirSync(nowhere)
-  const updated = await launchSesh(dirs, undefined, { SESH_FAKE_VERSION: '1.0.31', SESH_RELEASE_NOTES_DIR: nowhere })
+  const updated = await launchSesh(dirs, undefined, { SESH_FAKE_VERSION: '1.0.32', SESH_RELEASE_NOTES_DIR: nowhere })
   await expect(helpButton(updated)).toHaveAttribute('data-whats-new', 'true')
   await openWhatsNew(updated)
   const whatsNew = dialog(updated.page)
   await expect(whatsNew.getByRole('status')).toContainText('This is the copy sesh kept')
-  const added = all.find(({ version }) => version === '1.0.31')
+  const added = all.find(({ version }) => version === '1.0.32')
   await expect(entry(updated.page, added?.key ?? '')).toHaveAttribute('aria-current', 'true')
-  await expect(whatsNew.locator('[data-note^="1.0.32/"]')).toHaveCount(0)
+  await expect(whatsNew.locator('[data-note^="1.0.33/"]')).toHaveCount(0)
   // Its page was never loaded, so sesh says so; the page looked at before is in the copy, with its pictures.
   await expect(whatsNew.locator('[data-whats-new-page]')).toContainText('This page could not be loaded')
   await entry(updated.page, shown).click()

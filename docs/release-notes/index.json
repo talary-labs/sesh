@@ -30,12 +30,7 @@
           "title": "Code the agent left running counts as background work",
           "file": "code-left-running-counts.md",
           "summary": "a sesh whose agent left code running no longer looks free, and the PC stays awake for it."
-        }
-      ]
-    },
-    {
-      "version": "1.0.36",
-      "features": [
+        },
         {
           "type": "Fix",
           "title": "The sesh background process closes without failing",
@@ -86,12 +81,7 @@
           "title": "Floating splits",
           "file": "floating-splits.md",
           "summary": "a split in a window of its own, on any screen, docked back when you are done."
-        }
-      ]
-    },
-    {
-      "version": "1.0.30",
-      "features": [
+        },
         {
           "type": "Feature",
           "title": "Split view",

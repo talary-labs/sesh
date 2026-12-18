@@ -176,7 +176,7 @@ export function parseNotesIndex(value: unknown): NoteRelease[] | undefined {
 
 /**
  * The releases the index page for people (README.md) lists, read from its headings and list items, so a test can hold
- * it against the index file. An item starts with its type in bold, such as `- **Fix:** [Title](1.0.36/page.md): ...`.
+ * it against the index file. An item starts with its type in bold, such as `- **Fix:** [Title](1.0.37/page.md): ...`.
  */
 export function parseNotesReadme(text: string): NoteRelease[] {
   const releases: NoteRelease[] = []

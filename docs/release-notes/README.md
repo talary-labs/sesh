@@ -5,7 +5,8 @@ folder of the release it shipped in, and starts with its type:
 
 - **Feature**: something new, shown in pictures.
 - **Improvement**: something that was there and is better now.
-- **Fix**: something that went wrong and is put right, in a few plain sentences.
+- **Fix**: something that went wrong and is put right, in a few plain sentences. Only a fault that was in a
+  published release has an entry. A fault found and fixed while its feature was being built is part of that feature.
 
 An entry says in brackets when it replaced or removed something. A change with nothing for a user (tests, docs, the
 build) has no entry.
@@ -15,7 +16,8 @@ page, which holds the same entries in the form a program reads; a test keeps the
 
 A release's folder is named after the release that carries the note: `1.0.` and the number of commits on `main` once
 the change is merged. The number is checked just before the merge, and a test fails when a note is of a release newer
-than the code it is in.
+than the code it is in. When a release was never published because its build failed, its notes move to the folder of
+the next published release.
 
 ## 1.0.39
 
@@ -31,10 +33,7 @@ than the code it is in.
 
 - **Fix:** [Code the agent left running counts as background work](1.0.37/code-left-running-counts.md): a sesh
   whose agent left code running no longer looks free, and the PC stays awake for it.
-
-## 1.0.36
-
-- **Fix:** [The sesh background process closes without failing](1.0.36/background-process-closes-cleanly.md): on
+- **Fix:** [The sesh background process closes without failing](1.0.37/background-process-closes-cleanly.md): on
   Windows it no longer fails as it closes after "Stop them" or Quit from the tray.
 
 ## 1.0.34
@@ -56,10 +55,7 @@ than the code it is in.
 
 - **Feature:** [Floating splits](1.0.31/floating-splits.md): a split in a window of its own, on any screen, docked
   back when you are done.
-
-## 1.0.30
-
-- **Feature:** [Split view](1.0.30/split-view.md): two to six seshes side by side, in columns or tiled, with one
+- **Feature:** [Split view](1.0.31/split-view.md): two to six seshes side by side, in columns or tiled, with one
   pane maximised when you want it.
 
 ## 1.0.26

@@ -40,7 +40,9 @@ Features are built one OpenSpec change at a time, from the top of `docs/ideas.md
      heading, a picture, and one line saying what it shows and how to do it.
    - **Improvement**, something that was there and is better now. Written as a feature is, and often short.
    - **Fix**, something that went wrong and is put right. Short: a title, then one or two plain sentences on what
-     went wrong for the user and that it is fixed. A picture only when there is something to see.
+     went wrong for the user and that it is fixed. A picture only when there is something to see. Only for a fault
+     that was in a published release, one a user could have. A fault found and fixed while its feature was being
+     built (a review finding, a test that failed before the merge) is part of that feature and has no entry.
 
    When the change replaced or removed something, the page ends with a section "Changed or removed": one line for
    each thing, saying what is gone or works differently, what replaces it, and what happened to the user's saved
@@ -52,7 +54,8 @@ Features are built one OpenSpec change at a time, from the top of `docs/ideas.md
    the two differ, when an entry has no type or an unknown one, or when a page or picture is missing). A page shows
    only its own PNG pictures, named in lower case with dashes, as sesh loads nothing else. Check the folder's number
    again just before the merge, as another change may have merged first: a unit test fails when a note is of a
-   release newer than the code it is in.
+   release newer than the code it is in. When a release was never published because its build failed, its notes
+   move to the folder of the next published release.
 7. Archive the change (`/opsx:archive`) on the branch, so the main specs are updated before the merge. A change is
    never merged unarchived.
 8. Save the final full run as the new baseline (`npm run test:e2e:timings -- --save-baseline`, which also adds a line

@@ -13,10 +13,21 @@ interface DialogProps {
   onClose: () => void
   /** For a dialog that needs more room than the usual width. */
   wide?: boolean
+  /** For a dialog that shows pages and pictures: most of the window. */
+  large?: boolean
 }
 
 /** A modal dialog. It is open while it is rendered. */
-export function Dialog({ title, icon: Icon, children, actions, headerActions, onClose, wide = false }: DialogProps) {
+export function Dialog({
+  title,
+  icon: Icon,
+  children,
+  actions,
+  headerActions,
+  onClose,
+  wide = false,
+  large = false,
+}: DialogProps) {
   const ref = useRef<HTMLDialogElement>(null)
 
   useEffect(() => {
@@ -27,7 +38,7 @@ export function Dialog({ title, icon: Icon, children, actions, headerActions, on
   return (
     <dialog
       ref={ref}
-      className={wide ? `${styles.dialog} ${styles.wide}` : styles.dialog}
+      className={`${styles.dialog} ${large ? styles.large : wide ? styles.wide : ''}`}
       aria-label={title}
       onCancel={(event) => {
         event.preventDefault()

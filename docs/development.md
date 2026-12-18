@@ -103,4 +103,6 @@ delete on the Releases page.
 | `SESH_E2E_APP` | A packaged sesh for the end-to-end tests to start instead of the build in `out/` |
 | `SESH_USER_DATA` | Folder for sesh's own data (seshes, settings, the list's layout and its index of conversations) instead of the usual one |
 | `SESH_CLAUDE_PATH` | Full path of the agent program to start, ahead of the setting and the search |
+| `SESH_RELEASE_NOTES_DIR` | A folder holding release notes (as `docs/release-notes` does) for What's new to read in place of the public repo, so nothing is loaded from the network; the end-to-end tests use the repo's own notes |
+| `SESH_FAKE_VERSION` | The version sesh takes itself to be for What's new, such as `1.0.30`, for tests of which notes show and of the dot after an update |
 | `CLAUDE_CONFIG_DIR` | Claude Code's data folder. sesh lists the conversations in its `projects` folder and never changes them. Defaults to `~/.claude` |

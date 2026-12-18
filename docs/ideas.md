@@ -525,6 +525,17 @@ The owner's requests while using sesh day to day, newest last. Each is discussed
     It happened in 1 run in 5 of that test alone, and in most full runs. A sesh started again in that time gets a new
     host, so the owner sees nothing wrong.
 
+55. **What's new: the release notes inside sesh** (2026-12-18, built on the branch `change/whats-new`). The owner
+    wants the release notes, which are pages of pictures in the repo, shown in sesh: a dialog opened from Help with
+    the features by release at the left and the chosen feature's page at the right, Previous and Next, and a dot on
+    Help after an update.
+    - Decided: the notes are loaded from the public repo by the main process when the dialog opens, checked (only
+      the notes' own pages and PNG pictures, with size limits), and kept as a copy so the dialog opens with no
+      connection. sesh never shows a note of a release newer than the installed one.
+    - Decided: an index file for programs, `docs/release-notes/index.json`, beside the index page for people, kept
+      the same by a unit test.
+    - Nothing opens or notifies by itself; the dot is the only sign.
+
 ## Ideas, not planned yet
 
 - **A slower close test** (2026-11-17). `active-seshes.spec.ts` "closing sesh and stopping the seshes" went from 3.5 s

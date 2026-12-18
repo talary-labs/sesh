@@ -18,7 +18,7 @@ const IMAGE_TYPES: Record<string, string> = {
 }
 
 /** A picture is only ever shown as a picture: nothing in it runs, and it is never taken for another type. */
-const PICTURE_HEADERS = {
+export const PICTURE_HEADERS = {
   'content-security-policy': "default-src 'none'; style-src 'unsafe-inline'",
   'x-content-type-options': 'nosniff',
 }

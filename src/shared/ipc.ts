@@ -1,4 +1,5 @@
 import type { AgentRequest } from './agent-requests'
+import type { WhatsNew } from './release-notes'
 import type { JoinPlace, SeshDrag, Split, SplitLayout } from './splits'
 import type { FloatingSplit } from './floating'
 import type {
@@ -238,6 +239,16 @@ export interface InvokeChannels {
   'notifications:test-shown': { args: []; result: ShownToast[] }
   /** With toasts in memory, the user clicks the toast at `index`. Used by the end-to-end tests. */
   'notifications:test-click': { args: [index: number]; result: void }
+  /** Whether sesh was updated since the user last opened What's new. */
+  'whats-new:has-new': { args: []; result: boolean }
+  /** The releases the installed sesh has, for the What's new dialog as it opens; after it there is nothing new. */
+  'whats-new:open': { args: []; result: WhatsNew }
+  /** The text of a feature's page, or null when it cannot be had. */
+  'whats-new:page': { args: [version: string, file: string]; result: string | null }
+  /** The user has looked at a feature. */
+  'whats-new:seen': { args: [version: string, file: string]; result: void }
+  /** Opens a web link of a page in the user's browser. */
+  'whats-new:open-link': { args: [address: string]; result: void }
   'app:notices': { args: []; result: string[] }
   'app:quit': { args: []; result: void }
   /** The user's answer to the close question: keep the seshes running or stop them, and whether to remember it. */
@@ -303,6 +314,8 @@ export interface EventChannels {
   'terminal:output': [viewId: string, data: string]
   /** Give the tab's terminal in this window the keyboard. */
   'terminal:focus': [tabId: string]
+  /** Whether sesh was updated since the user last opened What's new, after that changed. */
+  'whats-new:changed': [hasNew: boolean]
   /** Something went wrong that the user should know about, such as saved data that could not be read. */
   'app:notice': [message: string]
   /** The user closed sesh while seshes run, and sesh asks whether to keep them running. */
@@ -496,6 +509,14 @@ export interface SeshApi {
   platform: string
   /** The path of a pasted or dropped file on disk, or '' for one that is not on disk. */
   pathForFile: (file: File) => string
+  whatsNew: {
+    hasNew: Invoke<'whats-new:has-new'>
+    open: Invoke<'whats-new:open'>
+    page: Invoke<'whats-new:page'>
+    seen: Invoke<'whats-new:seen'>
+    openLink: Invoke<'whats-new:open-link'>
+    onChanged: On<'whats-new:changed'>
+  }
   app: {
     notices: Invoke<'app:notices'>
     onNotice: On<'app:notice'>

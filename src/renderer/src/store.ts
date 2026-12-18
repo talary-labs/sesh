@@ -25,6 +25,8 @@ import { wrapIndex } from './key-input'
 export type OpenDialog =
   | { kind: 'settings' }
   | { kind: 'help' }
+  /** What changed in sesh, release by release. */
+  | { kind: 'whats-new' }
   /** The notification history. */
   | { kind: 'notifications' }
   /** `action` says what could not be done: starting a new sesh, or opening an entry of the list. */
@@ -70,6 +72,9 @@ export interface AppState {
   floatingTabIds: string[]
   /** The splits, as last reported by the main process. */
   splits: Split[]
+  /** Whether sesh was updated since the user last opened What's new. */
+  hasWhatsNew: boolean
+  setHasWhatsNew: (hasNew: boolean) => void
   /** The split this window is the floating window of, or null in the main window. */
   ownSplitId: string | null
   /** The splits that float in windows of their own, as last reported by the main process. */
@@ -155,6 +160,8 @@ export const useAppStore = create<AppState>()((set, get) => ({
   shownSeshId: null,
   floatingTabIds: [],
   splits: [],
+  hasWhatsNew: false,
+  setHasWhatsNew: (hasWhatsNew) => set({ hasWhatsNew }),
   ownSplitId: null,
   floatingSplits: [],
   setFloatingSplits: (floatingSplits) => set((state) => fitted(state, { floatingSplits })),

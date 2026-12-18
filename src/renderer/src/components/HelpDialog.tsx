@@ -1,4 +1,4 @@
-import { CircleHelp, X } from 'lucide-react'
+import { CircleHelp, Sparkles, X } from 'lucide-react'
 import { fileManagerName } from '../file-manager'
 import { LIST_MENU_KEYS, PIN_KEYS, SHORTCUTS, TERMINAL_KEYS, shortcutKey, type KeyHelp } from '../shortcuts'
 import { Button } from './Button'
@@ -35,13 +35,30 @@ function KeyTable({ keys }: { keys: KeyHelp[] }) {
   )
 }
 
+interface HelpDialogProps {
+  /** Whether sesh was updated since the user last opened What's new. */
+  hasWhatsNew: boolean
+  onWhatsNew: () => void
+  onClose: () => void
+}
+
 /** What a sesh is, and every keyboard shortcut. */
-export function HelpDialog({ onClose }: { onClose: () => void }) {
+export function HelpDialog({ hasWhatsNew, onWhatsNew, onClose }: HelpDialogProps) {
   return (
     <Dialog
       title="Help and keyboard shortcuts"
       icon={CircleHelp}
       onClose={onClose}
+      headerActions={
+        <Button
+          icon={Sparkles}
+          label="What's new"
+          className={hasWhatsNew ? styles.hasNew : undefined}
+          data-whats-new-button={hasWhatsNew}
+          tooltip={`What changed in sesh, release by release, shown in pictures${hasWhatsNew ? '. sesh was updated since you last looked' : ''}`}
+          onClick={onWhatsNew}
+        />
+      }
       actions={<Button icon={X} label="Close" tooltip="Close help (Esc)" autoFocus onClick={onClose} />}
     >
       <p>

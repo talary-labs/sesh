@@ -8,6 +8,7 @@ import { BookmarksDialog } from '../bookmarks/BookmarksDialog'
 import { CloseSeshDialog } from '../sesh/CloseSeshDialog'
 import { ConfirmDialog } from './ConfirmDialog'
 import { HelpDialog } from './HelpDialog'
+import { WhatsNewDialog } from '../whats-new/WhatsNewDialog'
 import { MissingPinDialog } from '../list/MissingPinDialog'
 import { NoticeDialog } from './NoticeDialog'
 import { DoNotDisturbEndedDialog } from '../notifications/DoNotDisturbEndedDialog'
@@ -29,6 +30,7 @@ export function Dialogs() {
     dismissNotice,
     seshes,
     shownSeshId,
+    hasWhatsNew,
   } = useAppStore()
   const shown = shownOpenSesh({ seshes, shownSeshId })?.sesh
   const shownFolder = shown?.folder
@@ -61,7 +63,15 @@ export function Dialogs() {
         />
       ) : null
     case 'help':
-      return <HelpDialog onClose={closeDialog} />
+      return (
+        <HelpDialog
+          hasWhatsNew={hasWhatsNew}
+          onWhatsNew={() => openDialog({ kind: 'whats-new' })}
+          onClose={closeDialog}
+        />
+      )
+    case 'whats-new':
+      return <WhatsNewDialog onClose={closeDialog} />
     case 'notifications':
       return (
         <NotificationsPanel

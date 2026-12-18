@@ -186,6 +186,14 @@ const api: SeshApi = {
   openFolder: (folder) => invoke('shell:open-folder', folder),
   platform: process.platform,
   pathForFile: (file) => webUtils.getPathForFile(file),
+  whatsNew: {
+    hasNew: () => invoke('whats-new:has-new'),
+    open: () => invoke('whats-new:open'),
+    page: (version, file) => invoke('whats-new:page', version, file),
+    seen: (version, file) => invoke('whats-new:seen', version, file),
+    openLink: (address) => invoke('whats-new:open-link', address),
+    onChanged: (listener) => on('whats-new:changed', listener),
+  },
   app: {
     notices: () => invoke('app:notices'),
     onNotice: (listener) => on('app:notice', listener),

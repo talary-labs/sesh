@@ -39,6 +39,7 @@ import type { FakeBrowserWindowControl } from '../web/fake-browser-window-contro
 import { fakePid, fakeTitle } from '../web/fake-browsers'
 import type { WebWindows } from '../web/web-windows'
 import type { SeshWindows } from '../windows/sesh-windows'
+import type { ReleaseNotes } from '../release-notes/release-notes'
 import type { Splits } from '../splits/splits'
 import type { FloatingSplits } from '../windows/floating-splits'
 import { splitOf, type SeshDrag } from '../../shared/splits'
@@ -79,6 +80,9 @@ export interface IpcServices {
   settings: SettingsStore
   notices: Notices
   windows: SeshWindows
+  releaseNotes: ReleaseNotes
+  /** Opens a web address in the user's browser, outside sesh. */
+  openLink: (address: string) => void
   splits: Splits
   floatingSplits: FloatingSplits
   /** Says to every window that a sesh or pane is being dragged, or no longer. */
@@ -174,6 +178,8 @@ function invokeHandlers({
   settings,
   notices,
   windows,
+  releaseNotes,
+  openLink,
   splits,
   floatingSplits,
   broadcastDrag,
@@ -459,6 +465,13 @@ function invokeHandlers({
       if (!fakeToasts) throw new InvalidInputError('only with SESH_FAKE_NOTIFICATIONS=1')
       if (!fakeToasts.click(listIndex(index, 'index'))) throw new InvalidInputError('no such toast')
     },
+    'whats-new:has-new': () => releaseNotes.hasNew(),
+    'whats-new:open': () => releaseNotes.open(),
+    'whats-new:page': (_event, version, file) =>
+      releaseNotes.page(text(version, 'version', MAX_ID_LENGTH), text(file, 'file', MAX_ID_LENGTH)),
+    'whats-new:seen': (_event, version, file) =>
+      releaseNotes.markSeen(text(version, 'version', MAX_ID_LENGTH), text(file, 'file', MAX_ID_LENGTH)),
+    'whats-new:open-link': (_event, address) => openLink(webUrl(address)),
     'app:notices': () => notices.list(),
     'app:quit': () => quit(),
     'app:close-answer': (_event, answer, remember) => answerClose(closeAnswer(answer), bool(remember, 'remember')),

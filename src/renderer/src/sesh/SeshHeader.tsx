@@ -55,6 +55,7 @@ export function SeshHeader({
   onSettings,
   onHelp,
 }: SeshHeaderProps) {
+  const hasWhatsNew = useAppStore((state) => state.hasWhatsNew)
   const now = useTimeLeftClock(doNotDisturb.all?.until)
   // The sesh counts as floating when its conversation does, as on its Active entry.
   const floating = shown !== null && floatingTabIds.includes(shown.sesh.id)
@@ -131,7 +132,9 @@ export function SeshHeader({
         <Button
           icon={CircleHelp}
           label="Help"
-          tooltip={`What a sesh is, and every keyboard shortcut (${shortcutKey('help')})`}
+          className={hasWhatsNew ? styles.hasNew : undefined}
+          data-whats-new={hasWhatsNew}
+          tooltip={`What a sesh is, and every keyboard shortcut (${shortcutKey('help')})${hasWhatsNew ? ". sesh was updated: What's new, at the top of Help, shows what changed" : ''}`}
           onClick={onHelp}
         />
       </div>

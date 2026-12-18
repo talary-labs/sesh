@@ -40,8 +40,12 @@ Features are built one OpenSpec change at a time, from the top of `docs/ideas.md
    line for each thing, saying what is gone or works differently, what replaces it, and what happened to the user's
    saved settings; the index marks such an entry in brackets. The pictures are saved by the end-to-end tests, with
    made-up data, and copied to `docs/release-notes/<version>/images/<feature>/`. `<version>` is the release the
-   change ships in: `1.0.` and the number of commits on `main` plus one. Add the page to the index,
-   `docs/release-notes/README.md`, newest first.
+   change ships in: `1.0.` and the number of commits on `main` plus one. Add the page to both indexes, newest first:
+   `docs/release-notes/README.md` for people and `docs/release-notes/index.json` for sesh's What's new dialog, which
+   shows these pages (a unit test fails when the two differ, or when a page or picture is missing). A page shows
+   only its own PNG pictures, named in lower case with dashes, as sesh loads nothing else. Check the folder's number
+   again just before the merge, as another change may have merged first: a unit test fails when a note is of a
+   release newer than the code it is in.
 7. Archive the change (`/opsx:archive`) on the branch, so the main specs are updated before the merge. A change is
    never merged unarchived.
 8. Save the final full run as the new baseline (`npm run test:e2e:timings -- --save-baseline`, which also adds a line

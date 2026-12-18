@@ -1,4 +1,4 @@
-import { BrowserWindow, Menu, app, dialog, shell as electronShell, protocol } from 'electron'
+import { BrowserWindow, Menu, app, dialog, shell as electronShell, net, protocol } from 'electron'
 import { stat } from 'node:fs/promises'
 import { createRequire } from 'node:module'
 import { homedir } from 'node:os'
@@ -57,6 +57,10 @@ import { BrowserExtension } from './web/extension/browser-extension'
 import { WorkspaceKeeper } from './restore/workspace-keeper'
 import { restoreWorkspace } from './restore/restore-workspace'
 import { Splits } from './splits/splits'
+import { ReleaseNotes } from './release-notes/release-notes'
+import { folderNotes, webNotes } from './release-notes/notes-source'
+import { answerNotePicture } from './release-notes/notes-images'
+import { NOTES_IMAGE_SCHEME } from '../shared/release-notes'
 import { shownWith, splitOf } from '../shared/splits'
 import { WorkspaceStore } from './restore/workspace-store'
 import { createFakeWebWindows } from './web/fake-browsers'
@@ -106,10 +110,12 @@ const fakeToasts = process.env.SESH_FAKE_NOTIFICATIONS === '1' ? new FakeToasts(
 // Desktop notifications on Windows show under this identity; set before any window or notification exists.
 if (!isHost && process.platform === 'win32') app.setAppUserModelId(APP_USER_MODEL_ID)
 
-// Markdown tabs load local pictures through this scheme, which must be known before the app is ready.
+// Markdown tabs and the What's new dialog load pictures through schemes of sesh's own, which must be known before
+// the app is ready.
 if (!isHost) {
   protocol.registerSchemesAsPrivileged([
     { scheme: MARKDOWN_IMAGE_SCHEME, privileges: { standard: true, secure: true } },
+    { scheme: NOTES_IMAGE_SCHEME, privileges: { standard: true, secure: true } },
   ])
 }
 
@@ -286,6 +292,20 @@ void app.whenReady().then(() => {
   protocol.handle(MARKDOWN_IMAGE_SCHEME, (request) =>
     answerImageRequest(request.url, (tabId) => seshes.markdownPlace(tabId)),
   )
+  // A folder in place of the public repo, for tests and for builds that must not use the network. The web is asked
+  // the way the system's browser would be, so a proxy the system knows of is used.
+  const notesFolder = process.env.SESH_RELEASE_NOTES_DIR
+  const releaseNotes = new ReleaseNotes({
+    source: notesFolder ? folderNotes(path.resolve(notesFolder)) : webNotes((url, init) => net.fetch(url, init)),
+    copyDir: path.join(userData, 'release-notes'),
+    version: process.env.SESH_FAKE_VERSION ?? app.getVersion(),
+    userDataDir: userData,
+    report: notices.report,
+  })
+  protocol.handle(NOTES_IMAGE_SCHEME, (request) =>
+    answerNotePicture(request.url, (version, source) => releaseNotes.picture(version, source)),
+  )
+  releaseNotes.on('changed', (hasNew) => broadcast('whats-new:changed', hasNew))
   const list = new SeshList(seshes, conversations)
   const listLayout = new ListLayoutStore(userData, notices.report)
   const pins = new PinnedFolders({
@@ -528,6 +548,8 @@ void app.whenReady().then(() => {
         : seshes.restore([], running, false),
     )
   registerIpc({
+    releaseNotes,
+    openLink: (address) => void (fake ? fake.openOutside(address) : electronShell.openExternal(address)),
     extension: browserExtension,
     seshes,
     list,

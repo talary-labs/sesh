@@ -22,6 +22,9 @@ import { parseTerminalList, type HostTerminalInfo, type TrayItem } from '../src/
 import { gitBash } from '../src/main/test/git-bash'
 
 const ROOT = path.resolve(__dirname, '..')
+
+/** The release notes of this repo, which stand in for the ones on the web in every test. */
+export const RELEASE_NOTES_DIR = path.join(ROOT, 'docs', 'release-notes')
 export const FAKE_AGENT = path.join(
   ROOT,
   'e2e',
@@ -1019,6 +1022,8 @@ export async function launchSesh(
       SESH_FAKE_KEEP_AWAKE: '1',
       SESH_HOST_POLL_MS: '300',
       ...gitBashEnv(),
+      // The release notes of this repo, read from disk: the tests never use the network.
+      SESH_RELEASE_NOTES_DIR: RELEASE_NOTES_DIR,
       SESH_BROWSER_DATA: ['edge', 'chrome', 'brave', 'vivaldi', 'opera']
         .map((browser) => `${browser}=${path.join(dirs.browserData, browser)}`)
         .join(';'),

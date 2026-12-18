@@ -1,0 +1,172 @@
+.layout {
+  position: relative;
+  display: flex;
+  gap: 16px;
+  height: min(640px, calc(100vh - 190px));
+  min-height: 240px;
+}
+
+.list {
+  flex: 0 0 230px;
+  overflow: auto;
+  padding-right: 4px;
+  border-right: 1px solid var(--border);
+}
+
+.release {
+  margin: 10px 0 4px;
+  color: var(--text-muted);
+  font-size: 12px;
+  font-weight: 600;
+}
+
+.list section:first-child .release {
+  margin-top: 0;
+}
+
+.entry {
+  display: flex;
+  flex-direction: column;
+  gap: 1px;
+  width: 100%;
+  padding: 5px 8px;
+  border: none;
+  border-radius: 4px;
+  background: none;
+  color: var(--text);
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+
+.entry:hover {
+  background: var(--bg-hover);
+}
+
+.entry:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: -2px;
+}
+
+.entry[aria-current='true'] {
+  background: var(--accent);
+  color: var(--accent-text);
+}
+
+.entryLine {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.entryTitle {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+
+/* Says, in full under the title, that the feature changed or removed something. */
+.changed {
+  color: var(--text-muted);
+  font-size: 11px;
+  line-height: 1.3;
+}
+
+.entry[aria-current='true'] .changed {
+  color: inherit;
+  opacity: 0.85;
+}
+
+.entry[aria-current='true'] .newDot {
+  background: currentcolor;
+}
+
+/* A feature not looked at yet. */
+.newDot {
+  flex-shrink: 0;
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: var(--accent);
+}
+
+.page {
+  flex: 1;
+  min-width: 0;
+  overflow: auto;
+  user-select: text;
+}
+
+.document {
+  max-width: none;
+  margin: 0;
+  padding: 0 8px 16px 0;
+}
+
+.document h1:first-child {
+  margin-top: 0;
+}
+
+.picture {
+  display: block;
+  max-width: 100%;
+  padding: 0;
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  background: none;
+  cursor: zoom-in;
+}
+
+.picture img {
+  display: block;
+  max-width: 100%;
+  border-radius: var(--radius);
+}
+
+.picture:focus-visible {
+  outline: 2px solid var(--accent);
+}
+
+/* A picture shown large, over the whole window. */
+.large {
+  position: fixed;
+  z-index: 1;
+  inset: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 0;
+  border: none;
+  background: rgb(0 0 0 / 88%);
+  cursor: zoom-out;
+}
+
+.large img {
+  max-width: calc(100% - 32px);
+  max-height: calc(100% - 32px);
+  object-fit: contain;
+}
+
+.message {
+  margin: 24px auto;
+  max-width: 460px;
+  color: var(--text-muted);
+  text-align: center;
+}
+
+.copyNote {
+  padding: 4px 8px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  color: var(--text-muted);
+  font-size: 12px;
+}
+
+.position {
+  margin-right: auto;
+  align-self: center;
+  color: var(--text-muted);
+  font-size: 12px;
+}

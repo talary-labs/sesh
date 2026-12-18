@@ -124,7 +124,10 @@ describe('agentSettings', () => {
           {
             hooks: [
               { type: 'command', command: `${copyLines} >> '/data/s1/events.jsonl'` },
-              { type: 'command', command: `${copyLines} < '/data/s1/agent-instructions.md'` },
+              {
+                type: 'command',
+                command: `${copyLines} < '/data/s1/agent-instructions.md'; while IFS= read -r -N 65536 _; do :; done`,
+              },
             ],
           },
         ],
@@ -170,13 +173,14 @@ describe.skipIf(!gitBash())('the SessionStart hook in bash', () => {
     expect(readFileSync(eventsFile, 'utf8')).toBe('{"session_id":"c1"}\n{"session_id":"c2"}\n')
   })
 
-  it('prints the instructions file without any program on PATH', () => {
+  it('prints the instructions file and reads its own input to the end, without any program on PATH', () => {
     const instructionsFile = path.join(tempDir(), 'agent-instructions.md')
     writeFileSync(instructionsFile, 'Open pages with sesh-open.\nNot as links.')
     const settings = agentSettings(path.join(tempDir(), 'events.jsonl'), process.platform, instructionsFile)
     const hooks = (settings as { hooks: { SessionStart: [{ hooks: { command: string }[] }] } }).hooks.SessionStart[0]
     const output = execFileSync(gitBash() ?? 'bash', ['-c', hooks.hooks[1]?.command ?? ''], {
-      input: '{}',
+      // More than a pipe holds: writing it fails unless the hook reads it.
+      input: JSON.stringify({ session_id: 'c1', padding: 'x'.repeat(1_000_000) }),
       env: { PATH: '' },
       encoding: 'utf8',
     })

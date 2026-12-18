@@ -530,7 +530,7 @@ The owner's requests while using sesh day to day, newest last. Each is discussed
     Windows, after its own tidying up. In the sandbox it stayed 5 times in 10 before and 0 times in 16 after, and
     `active-seshes.spec.ts` "closing sesh and stopping the seshes stops them" now checks that the process is gone.
 
-55. **What's new: the release notes inside sesh** (2026-12-18, built on the branch `change/whats-new`). The owner
+57. **What's new: the release notes inside sesh** (2026-12-18, done in `whats-new`). The owner
     wants the release notes, which are pages of pictures in the repo, shown in sesh: a dialog opened from Help with
     the features by release at the left and the chosen feature's page at the right, Previous and Next, and a dot on
     Help after an update.
@@ -540,6 +540,19 @@ The owner's requests while using sesh day to day, newest last. Each is discussed
     - Decided: an index file for programs, `docs/release-notes/index.json`, beside the index page for people, kept
       the same by a unit test.
     - Nothing opens or notifies by itself; the dot is the only sign.
+
+56. **Two unit tests failed now and then on GitHub and held back releases** (2026-12-18, fixed in
+    `unit-tests-steady-on-github`; no OpenSpec change, as nothing a user is promised changes). Both showed a small
+    weakness in sesh, fixed there and not in the tests.
+    - `launch.test.ts` "prints the instructions file" failed with EPIPE on Linux. The hook that gives the agent sesh's
+      instructions did not read its own input, so the agent could still be writing it when the hook had gone. Claude
+      Code accepts that, but every other hook reads its input to the end for this reason. This hook now does too, and
+      the test gives it more input than a pipe holds, so it fails for sure when the hook does not read.
+    - `markdown-files.test.ts` "reads an open tab and follows changes to its file" timed out on Windows. sesh takes a
+      Markdown file as unchanged when its size and its times are as before. A file written twice within one step of
+      the system's clock (about 16 ms on Windows), to the same size, has the same times after both, so the second
+      text was never shown: 212 times in 2000 on the owner's PC when measured directly. sesh now reads a file again
+      at each look for 2 s after its last change, whatever its times say.
 
 ## Ideas, not planned yet
 

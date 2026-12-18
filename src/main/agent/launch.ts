@@ -96,7 +96,10 @@ export function agentSettings(
   const command = (text: string): HookCommand => ({ type: 'command', command: text })
   const copyInput = command(`${COPY_INPUT_LINES} >> ${events}`)
   const sessionStart = [copyInput]
-  if (instructionsFile) sessionStart.push(command(`${COPY_INPUT_LINES} < ${shellQuote(instructionsFile, platform)}`))
+  // The hook's own input is read to its end too, so the agent never writes it to a hook that has gone.
+  if (instructionsFile) {
+    sessionStart.push(command(`${COPY_INPUT_LINES} < ${shellQuote(instructionsFile, platform)}; ${DROP_INPUT}`))
+  }
   const hooks: Record<string, { hooks: HookCommand[] }[]> = { SessionStart: [{ hooks: sessionStart }] }
   for (const name of TOOL_EVENTS) {
     const toolLine = `printf '{"hook_event_name":"${name}","tool_name":"%s"%s}\\n' "$tool" "$extra" >> ${events}`

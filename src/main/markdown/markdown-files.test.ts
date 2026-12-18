@@ -59,12 +59,25 @@ describe('readMarkdown', () => {
     const file = path.join(dir, 'plan.md')
     expect(await readMarkdown(file, 1000)).toEqual({ content: { state: 'missing', path: file } })
     writeFileSync(file, 'x'.repeat(20))
-    const read = await readMarkdown(file, 10)
+    const read = await readMarkdown(file, 10, undefined, LATER())
     expect(read).toMatchObject({ content: { state: 'too-large', bytes: 20 } })
-    expect(await readMarkdown(file, 10, read === 'unchanged' ? '' : read.seen)).toBe('unchanged')
+    expect(await readMarkdown(file, 10, read === 'unchanged' ? '' : read.seen, LATER())).toBe('unchanged')
     expect(await readMarkdown(dir, 10)).toEqual({ content: { state: 'missing', path: dir } })
   })
+
+  it('reads a file changed moments ago again, as a second change then can leave its times the same', async () => {
+    const file = path.join(tempDir(), 'plan.md')
+    writeFileSync(file, '# One')
+    const first = await readMarkdown(file, 1000)
+    expect(first).toMatchObject({ content: { text: '# One' } })
+    expect(first === 'unchanged' ? '' : first.seen).toBeUndefined()
+    writeFileSync(file, '# Two')
+    expect(await readMarkdown(file, 1000, undefined)).toMatchObject({ content: { text: '# Two' } })
+  })
 })
+
+/** A time at which a file written now counts as settled, so its times are trusted. */
+const LATER = (): number => Date.now() + 10_000
 
 /** File watching can be slow on a busy machine, such as a shared build runner. */
 const WATCH = { timeout: 5000 }
@@ -73,12 +86,12 @@ describe('readMarkdown and a file that is replaced', () => {
   it('reads a new file of the same size and time that was renamed over the old one', async () => {
     const file = path.join(tempDir(), 'plan.md')
     writeFileSync(file, 'old')
-    const first = await readMarkdown(file, 1000)
+    const first = await readMarkdown(file, 1000, undefined, LATER())
     const { atime, mtime } = statSync(file)
     writeFileSync(`${file}.tmp`, 'new')
     utimesSync(`${file}.tmp`, atime, mtime)
     renameSync(`${file}.tmp`, file)
-    const again = await readMarkdown(file, 1000, first === 'unchanged' ? '' : first.seen)
+    const again = await readMarkdown(file, 1000, first === 'unchanged' ? '' : first.seen, LATER())
     expect(again).toMatchObject({ content: { state: 'shown', text: 'new' } })
   })
 })

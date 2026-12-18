@@ -6,6 +6,11 @@ import type { OpenSesh } from '../../shared/sesh'
 import { WatchWithFallback, type WatchTiming } from '../persistence/watch'
 
 const DEFAULT_TIMING: WatchTiming = { debounceMs: 150, pollMs: 2000 }
+/**
+ * A file written twice within one step of the system's clock, to the same size, has the same times after both. So a
+ * file changed this short a time ago is read again at the next look, whatever its times say.
+ */
+const JUST_CHANGED_MS = 2000
 const BYTE_ORDER_MARK = new RegExp(`^${String.fromCharCode(0xfeff)}`)
 
 interface Followed {
@@ -87,22 +92,27 @@ export class MarkdownFiles extends EventEmitter<{ changed: [tabId: string, conte
 
 /**
  * Reads a Markdown file into what its tab shows, with `seen`: which file it is, its size and its times of change.
- * 'unchanged' when `seen` equals `lastSeen`, as when nothing wrote the file or replaced it.
+ * 'unchanged' when `seen` equals `lastSeen`, as when nothing wrote the file or replaced it. A file changed just
+ * before `now` gets no `seen`, so it is never taken as unchanged.
  */
 export async function readMarkdown(
   filePath: string,
   maxBytes: number,
   lastSeen?: string,
+  now = Date.now(),
 ): Promise<{ content: MarkdownContent; seen?: string } | 'unchanged'> {
   try {
     const info = await stat(filePath)
     if (!info.isFile()) return { content: { state: 'missing', path: filePath } }
     const stamp = `${info.size}:${info.mtimeMs}`
-    const seen = `${info.ino}:${stamp}:${info.ctimeMs}`
-    if (seen === lastSeen) return 'unchanged'
-    if (info.size > maxBytes) return { content: { state: 'too-large', path: filePath, bytes: info.size }, seen }
+    const settled = now - Math.max(info.mtimeMs, info.ctimeMs) > JUST_CHANGED_MS
+    const seen = settled ? `${info.ino}:${stamp}:${info.ctimeMs}` : undefined
+    if (seen !== undefined && seen === lastSeen) return 'unchanged'
+    if (info.size > maxBytes) {
+      return { content: { state: 'too-large', path: filePath, bytes: info.size }, ...(seen ? { seen } : {}) }
+    }
     const text = (await readFile(filePath, 'utf8')).replace(BYTE_ORDER_MARK, '')
-    return { content: { state: 'shown', path: filePath, text, stamp }, seen }
+    return { content: { state: 'shown', path: filePath, text, stamp }, ...(seen ? { seen } : {}) }
   } catch (error) {
     const code = (error as NodeJS.ErrnoException).code
     if (code === 'ENOENT' || code === 'ENOTDIR') return { content: { state: 'missing', path: filePath } }

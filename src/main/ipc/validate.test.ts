@@ -8,6 +8,7 @@ import {
   MAX_URL_LENGTH,
   listIndex,
   joinPlace,
+  seshDrag,
   rowsOfShares,
   shares,
   splitLayout,
@@ -154,6 +155,18 @@ describe('split input', () => {
     expect(['columns', 'tiled'].map(splitLayout)).toEqual(['columns', 'tiled'])
     for (const bad of ['left', '', 3, null]) expect(() => joinPlace(bad)).toThrow()
     for (const bad of ['grid', '', 3, null]) expect(() => splitLayout(bad)).toThrow()
+  })
+
+  it('takes a drag of an open sesh from Active or from a pane', () => {
+    const open = (seshId: unknown): string => {
+      if (seshId !== 'a') throw new Error('not open')
+      return 'a'
+    }
+    expect(seshDrag({ seshId: 'a', from: 'active' }, open)).toEqual({ seshId: 'a', from: 'active' })
+    expect(seshDrag({ seshId: 'a', from: 'pane', more: 1 }, open)).toEqual({ seshId: 'a', from: 'pane' })
+    for (const bad of [{ seshId: 'a', from: 'tab' }, { seshId: 'b', from: 'active' }, 'a', null, 7]) {
+      expect(() => seshDrag(bad, open)).toThrow()
+    }
   })
 
   it('takes shares that are one to six positive numbers, in one or two rows', () => {

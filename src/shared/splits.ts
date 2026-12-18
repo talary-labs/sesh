@@ -10,6 +10,12 @@ export type SplitLayout = 'columns' | 'tiled'
 /** Where a sesh joins, relative to the sesh it is dropped on: beside it, or last in a tiled split. */
 export type JoinPlace = 'before' | 'after' | 'bottom'
 
+/** What is being dragged to make or change a split: a sesh from its Active entry, or a pane by its header. */
+export interface SeshDrag {
+  seshId: string
+  from: 'active' | 'pane'
+}
+
 /** Two to six open seshes shown together. */
 export interface Split {
   id: string
@@ -200,7 +206,10 @@ export function swapPanes(splits: readonly Split[], seshId: string, otherSeshId:
   })
 }
 
-/** A split as read from a saved file, or undefined when it cannot be one. Sizes that do not fit become equal. */
+/**
+ * A split as read from a saved file, or undefined when it cannot be one. Sizes that do not fit become equal. It keeps
+ * the id it was saved with, or gets `id` when it has none.
+ */
 export function parseSplit(value: unknown, id: string): Split | undefined {
   if (typeof value !== 'object' || value === null) return undefined
   const saved = value as Record<string, unknown>
@@ -211,6 +220,7 @@ export function parseSplit(value: unknown, id: string): Split | undefined {
   }
   if (!isSplitLayout(saved.layout)) return undefined
   const maximised = typeof saved.maximised === 'string' ? saved.maximised : undefined
-  const split = evenSplit(id, seshIds, saved.layout, maximised)
+  const ownId = typeof saved.id === 'string' && saved.id !== '' ? saved.id : id
+  const split = evenSplit(ownId, seshIds, saved.layout, maximised)
   return withShares(split, saved.rowShares, saved.columnShares)
 }

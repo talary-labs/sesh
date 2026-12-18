@@ -53,24 +53,40 @@ describe('WorkspaceKeeper', () => {
 
   it('saves the splits, and keeps saved ones whose seshes are not back yet while restoring', () => {
     const split = (...seshIds: string[]) => ({
+      id: seshIds.join('+'),
       seshIds,
       layout: 'columns' as const,
       rowShares: [1],
       columnShares: [[0.5, 0.5]],
     })
     let current = [split('a', 'b')]
-    const from: Workspace = { seshes: [], floating: [], web: [], splits: [split('a', 'b'), split('c', 'd')] }
+    const float = (splitId: string) => ({
+      splitId,
+      bounds: { x: 1, y: 2, width: 900, height: 500 },
+      maximised: false,
+      floating: true,
+    })
+    const from: Workspace = {
+      seshes: [],
+      floating: [],
+      web: [],
+      splits: [split('a', 'b'), split('c', 'd')],
+      floatingSplits: [float('a+b'), float('c+d')],
+    }
     const k = new WorkspaceKeeper({
       save: (workspace) => saved.push(workspace),
       seshes: () => seshes,
       floating: () => [],
       web: () => [],
       splits: () => current,
+      floatingSplits: () => [float('a+b')],
       isKept: () => false,
       restoredFrom: from,
     })
     expect(k.workspace().splits).toEqual([split('a', 'b')])
+    expect(k.workspace().floatingSplits).toEqual([float('a+b')])
     k.hold()
+    expect(k.workspace().floatingSplits).toEqual([float('a+b'), float('c+d')])
     expect(k.workspace().splits).toEqual([split('a', 'b'), split('c', 'd')])
     k.release()
     current = []

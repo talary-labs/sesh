@@ -8,10 +8,12 @@ import {
   PanelTopClose,
   Pin as PinIcon,
   PinOff,
+  SquareArrowDownLeft,
+  SquareArrowOutUpRight,
   SquareSplitHorizontal,
 } from 'lucide-react'
 import { MAX_PANES, SPLIT_FULL_TEXT, canJoin, splitOf, type Split } from '../../../shared/splits'
-import { addToSplit, leaveSplit, showBesideShown } from '../split/split-actions'
+import { addToSplit, dockSplit, floatSplit, leaveSplit, showBesideShown } from '../split/split-actions'
 import { folderKey } from '../../../shared/folders'
 import type { Pin } from '../../../shared/pins'
 import type { ListLayout } from '../../../shared/sesh-list'
@@ -83,12 +85,15 @@ function openFolderItem(folder: string, label: string, fileManager: string): Men
 /** What the menu needs to offer splits: the splits, the shown sesh, and each open sesh's name. */
 export interface SplitMenuContext {
   splits: readonly Split[]
+  /** The ids of the splits that float in windows of their own. */
+  floatingSplitIds?: readonly string[]
   shownSeshId: string | null
   name: (seshId: string) => string
 }
 
 /** Show beside the shown sesh, take out of its split, and add to each other split. */
-function splitItems(seshId: string, { splits, shownSeshId, name }: SplitMenuContext): MenuItem[] {
+function splitItems(seshId: string, context: SplitMenuContext): MenuItem[] {
+  const { splits, shownSeshId, name } = context
   const own = splitOf(splits, seshId)
   // Every pane of the shown split, also the ones hidden while another is maximised.
   const shownPanes = shownSeshId === null ? [] : (splitOf(splits, shownSeshId)?.seshIds ?? [shownSeshId])
@@ -128,6 +133,22 @@ function splitItems(seshId: string, { splits, shownSeshId, name }: SplitMenuCont
     })
   }
   if (own) {
+    const floats = context.floatingSplitIds?.includes(own.id) ?? false
+    items.push(
+      floats
+        ? {
+            label: 'Dock split back',
+            icon: SquareArrowDownLeft,
+            tooltip: "Put this sesh's split back into sesh's main window. Its seshes keep running",
+            onSelect: () => dockSplit(own.id),
+          }
+        : {
+            label: 'Float split',
+            icon: SquareArrowOutUpRight,
+            tooltip: "Float this sesh's split in a window of its own, to put on another screen",
+            onSelect: () => floatSplit(own.id),
+          },
+    )
     items.push({
       label: 'Take out of split',
       icon: PanelTopClose,

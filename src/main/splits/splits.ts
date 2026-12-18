@@ -16,8 +16,8 @@ import {
   type SplitLayout,
 } from '../../shared/splits'
 
-/** A split as kept for the next start. */
-export type SavedSplit = Omit<Split, 'id'>
+/** A split as kept for the next start. Its id is kept too, so what is saved by split id still finds it. */
+export type SavedSplit = Split
 
 /** The splits of open seshes. Emits 'changed' with all of them whenever one changes. */
 export class Splits extends EventEmitter<{ changed: [splits: Split[]] }> {
@@ -78,15 +78,18 @@ export class Splits extends EventEmitter<{ changed: [splits: Split[]] }> {
   }
 
   snapshot(): SavedSplit[] {
-    return this.splits.map(({ id: _id, ...saved }) => saved)
+    return this.splits
   }
 
   /** Takes back saved splits, keeping only open seshes that are in no split yet. */
   restore(saved: readonly unknown[], openIds: ReadonlySet<string>): void {
     const taken = new Set(this.splits.flatMap((split) => split.seshIds))
+    const ids = new Set(this.splits.map((split) => split.id))
     const restored: Split[] = []
     for (const value of saved) {
       const split = parseSplit(value, this.newId())
+      if (split && ids.has(split.id)) split.id = this.newId()
+      if (split) ids.add(split.id)
       if (!split || split.seshIds.some((seshId) => taken.has(seshId))) continue
       const [kept] = withoutClosed([split], openIds)
       if (!kept) continue

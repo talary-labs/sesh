@@ -12,12 +12,39 @@ export const PANE_DRAG_TYPE = 'application/x-sesh-pane'
 export function startSeshDrag(dataTransfer: DataTransfer, drag: SeshDrag): void {
   dataTransfer.setData(drag.from === 'pane' ? PANE_DRAG_TYPE : SESH_DRAG_TYPE, drag.seshId)
   dataTransfer.effectAllowed = 'move'
-  setTimeout(() => useAppStore.getState().setSeshDrag(drag))
+  setTimeout(() => setSeshDrag(drag))
 }
 
 export function endSeshDrag(): void {
   // After the timer of a drag that ended at once.
-  setTimeout(() => useAppStore.getState().setSeshDrag(null))
+  setTimeout(() => setSeshDrag(null))
+}
+
+/** Says here and to every other window that a sesh or pane is dragged, or with null that the drag ended. */
+export function setSeshDrag(drag: SeshDrag | null): void {
+  const state = useAppStore.getState()
+  if (drag === null && state.seshDrag === null) return
+  state.setSeshDrag(drag)
+  // Other windows show their drop zones too: a sesh can be dropped on a split that floats.
+  void window.sesh.splits.setDrag(drag).catch(() => undefined)
+}
+
+/** Floats the shown split in a window of its own, or docks this window's split back when it floats. */
+export function toggleFloatingSplit(): void {
+  const state = useAppStore.getState()
+  const split = shownSplit(state)
+  if (state.ownSplitId !== null) dockSplit(state.ownSplitId)
+  else if (split) floatSplit(split.id)
+}
+
+/** Floats a split in a window of its own, the pane with the keyboard keeping it there. */
+export function floatSplit(splitId: string): void {
+  const { shownSeshId } = useAppStore.getState()
+  void ask(() => window.sesh.splits.float(splitId, shownSeshId))
+}
+
+export function dockSplit(splitId: string): void {
+  void ask(() => window.sesh.splits.dock(splitId))
 }
 
 /** Puts a sesh beside another in a split, and shows it there with the keyboard when `show`. */

@@ -1,5 +1,6 @@
 import type { AgentRequest } from '../../shared/agent-requests'
 import { splitOf, type Split } from '../../shared/splits'
+import type { FloatingSplit } from '../../shared/floating'
 import type { SeshDrag } from './split/drop-zones'
 import type { BookmarkSuggestion } from '../../shared/bookmarks/suggestions'
 import type { Bookmark, BookmarkDraft, BookmarkRef } from '../../shared/bookmarks/types'
@@ -69,6 +70,11 @@ export interface AppState {
   floatingTabIds: string[]
   /** The splits, as last reported by the main process. */
   splits: Split[]
+  /** The split this window is the floating window of, or null in the main window. */
+  ownSplitId: string | null
+  /** The splits that float in windows of their own, as last reported by the main process. */
+  floatingSplits: FloatingSplit[]
+  setFloatingSplits: (floating: FloatingSplit[]) => void
   /** The sesh or pane being dragged to make or change a split, if any. */
   seshDrag: SeshDrag | null
   /** Whether the shown split is drawn tiled because the window is too narrow for its columns. */
@@ -149,9 +155,12 @@ export const useAppStore = create<AppState>()((set, get) => ({
   shownSeshId: null,
   floatingTabIds: [],
   splits: [],
+  ownSplitId: null,
+  floatingSplits: [],
+  setFloatingSplits: (floatingSplits) => set((state) => fitted(state, { floatingSplits })),
   seshDrag: null,
   splitTooNarrow: false,
-  setSplits: (splits) => set({ splits }),
+  setSplits: (splits) => set((state) => fitted(state, { splits })),
   setSeshDrag: (seshDrag) => {
     get().holdActiveOrder('drag', seshDrag !== null)
     set({ seshDrag })
@@ -175,18 +184,13 @@ export const useAppStore = create<AppState>()((set, get) => ({
   installedBrowsers: null,
   memory: {},
   setMemory: (memory) => set({ memory }),
-  setSeshes: (seshes) => set((state) => ({ seshes, shownSeshId: shownAfterChange(state, seshes) })),
+  setSeshes: (seshes) => set((state) => fitted(state, { seshes, shownSeshId: shownAfterChange(state, seshes) })),
   setFloatingTabIds: (floatingTabIds) => set({ floatingTabIds }),
   show: (seshId) => set({ shownSeshId: seshId }),
   showNeighbour: (step) =>
     set((state) => {
-      const grouped = state.settings?.groupActiveByFolder ?? false
-      const order = activeOrder(state.seshes, state.listEntries, grouped, state.heldActiveOrder, state.splits)
-      const count = order.length
-      if (count === 0) return {}
-      const index = state.shownSeshId === null ? -1 : order.indexOf(state.shownSeshId)
-      const next = order[wrapIndex(index, step, count)]
-      return next ? { shownSeshId: next } : {}
+      const next = neighbourSesh(state, step)
+      return next !== undefined && showableHere(state, next) ? { shownSeshId: next } : {}
     }),
   heldActiveOrder: null,
   activeHolds: { pointer: false, focus: false, drag: false },
@@ -230,6 +234,57 @@ export const useAppStore = create<AppState>()((set, get) => ({
     set((state) => ({ arrivedIds: [...new Set([...notifications.map(({ id }) => id), ...state.arrivedIds])] })),
   clearArrived: () => set({ arrivedIds: [] }),
 }))
+
+/** The sesh after or before the shown one, in the order the Active section draws. */
+export function neighbourSesh(state: AppState, step: 1 | -1): string | undefined {
+  const grouped = state.settings?.groupActiveByFolder ?? false
+  const order = activeOrder(state.seshes, state.listEntries, grouped, state.heldActiveOrder, state.splits)
+  if (order.length === 0) return undefined
+  const index = state.shownSeshId === null ? -1 : order.indexOf(state.shownSeshId)
+  return order[wrapIndex(index, step, order.length)]
+}
+
+type Shows = Pick<AppState, 'splits' | 'floatingSplits' | 'ownSplitId'>
+
+/** Whether a sesh is in a split that floats in a window of its own. */
+export function inFloatingSplit(state: Pick<Shows, 'splits' | 'floatingSplits'>, seshId: string): boolean {
+  const split = splitOf(state.splits, seshId)
+  return split !== undefined && state.floatingSplits.some(({ splitId }) => splitId === split.id)
+}
+
+/**
+ * Whether this window is the one to show a sesh: a split's floating window shows that split's seshes, and the main
+ * window every sesh that is in no floating split.
+ */
+export function showableHere(state: Shows, seshId: string): boolean {
+  if (state.ownSplitId === null) return !inFloatingSplit(state, seshId)
+  return splitOf(state.splits, seshId)?.id === state.ownSplitId
+}
+
+/** `change` to the state, with the shown sesh moved on when this window can no longer show it. */
+function fitted(state: AppState, change: Partial<AppState>): Partial<AppState> {
+  return { ...change, shownSeshId: fitShown({ ...state, ...change }) }
+}
+
+/** The sesh to show: the shown one while this window can show it, else another it can, or none. */
+function fitShown(state: AppState): string | null {
+  const shown = state.shownSeshId
+  const isOpen = (seshId: string): boolean => state.seshes.some(({ sesh }) => sesh.id === seshId)
+  if (state.ownSplitId !== null) {
+    const split = state.splits.find(({ id }) => id === state.ownSplitId)
+    const panes = split?.seshIds.filter(isOpen) ?? []
+    if (shown !== null && panes.includes(shown)) return shown
+    // Not before the main process has said which pane has the keyboard, so the one it kept is not replaced.
+    const pane = state.floatingSplits.find(({ splitId }) => splitId === state.ownSplitId)?.shownSeshId
+    if (pane === undefined) return null
+    return panes.includes(pane) ? pane : (panes[0] ?? null)
+  }
+  // A sesh not listed yet has just started, and its entry comes with a later change.
+  if (shown !== null && (!isOpen(shown) || showableHere(state, shown))) return shown
+  const grouped = state.settings?.groupActiveByFolder ?? false
+  const order = activeOrder(state.seshes, state.listEntries, grouped, state.heldActiveOrder, state.splits)
+  return order.find((seshId) => showableHere(state, seshId)) ?? null
+}
 
 /** Which sesh to show after the list of open seshes changed. */
 function shownAfterChange(state: AppState, seshes: OpenSesh[]): string | null {

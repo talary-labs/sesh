@@ -14,7 +14,7 @@ import {
   type Bar,
   type Rect,
 } from './pane-rects'
-import { setSplitShares } from './split-actions'
+import { setSeshDrag, setSplitShares } from './split-actions'
 import { SplitResizeBar } from './SplitResizeBar'
 import styles from './Split.module.css'
 
@@ -63,7 +63,7 @@ export function SplitLayout({ seshes, shownSeshId, split, children }: SplitLayou
   // A dragged row can be redrawn elsewhere mid-drag and then never reports its end, so the document does.
   useEffect(() => {
     const end = (): void => {
-      if (useAppStore.getState().seshDrag) useAppStore.getState().setSeshDrag(null)
+      setSeshDrag(null)
     }
     document.addEventListener('dragend', end)
     document.addEventListener('drop', end)

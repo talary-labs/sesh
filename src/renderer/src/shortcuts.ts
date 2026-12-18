@@ -14,6 +14,7 @@ export type ShortcutAction =
   | 'next-pane'
   | 'previous-pane'
   | 'maximise-pane'
+  | 'float-split'
   | 'search-list'
   | 'toggle-list'
   | 'toggle-list-collapsed'
@@ -113,6 +114,12 @@ export const SHORTCUTS: Shortcut[] = [
     keys: ['Ctrl+Alt+Up'],
     description: 'In a split, maximise the pane with the keyboard, or show all panes again',
     matches: (e) => ctrlAlt(e) && e.key === 'ArrowUp',
+  },
+  {
+    action: 'float-split',
+    keys: ['Ctrl+Alt+Down'],
+    description: 'Float the shown split in a window of its own, or dock it back from that window',
+    matches: (e) => ctrlAlt(e) && e.key === 'ArrowDown',
   },
   {
     action: 'float-sesh',

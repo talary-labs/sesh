@@ -82,7 +82,11 @@ export function HelpDialog({ onClose }: { onClose: () => void }) {
         with the button on its header, a double-click on the header or <kbd>{shortcutKey('maximise-pane')}</kbd>: it
         fills the split, and the others stay in the split, hidden, until you choose Show all or press the key again. In
         Active the seshes of a split are joined by a line: drag a sesh onto them to add it, or out of them to take it
-        out, as the button on its pane header does. Splits come back after a restart.
+        out, as the button on its pane header does. A split can float in a window of its own, to put on another screen:
+        choose Float split at the top, or press <kbd>{shortcutKey('float-split')}</kbd>. Several splits can float at
+        once while this window shows another sesh. Everything works there as here, and a sesh dragged from Active can be
+        dropped on that window. Dock back, the same key, or closing the window puts the split back here; its seshes keep
+        running. Splits, and the places of their windows, come back after a restart.
       </p>
       <p>
         Below the Active section, the folder groups show every closed sesh and every other Claude Code conversation on

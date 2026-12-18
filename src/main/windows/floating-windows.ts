@@ -37,6 +37,8 @@ export interface FloatingWindowsOptions {
   mainWindowBounds(): Rect
   /** While sesh quits, closing windows is not docking them. */
   isQuitting(): boolean
+  /** Where a window with no last place opens, given the main window's bounds, its screen and how many float now. */
+  firstBounds?(main: Rect, workArea: Rect, floatingNow: number): Rect
 }
 
 /** Where a tab's floating window is, or was when it last closed. */
@@ -101,10 +103,14 @@ export class FloatingWindows extends EventEmitter<{
    * Does nothing when it floats already.
    */
   float(sesh: Pick<Sesh, 'id' | 'title' | 'folder'>, tab?: NamedTab): void {
-    const tabId = tab?.id ?? sesh.id
+    this.open(tab?.id ?? sesh.id, tabWindowTitle(sesh, tab))
+  }
+
+  /** Opens the floating window of `tabId`, or of whatever else that id names, at its last place. */
+  open(tabId: string, title: string): void {
     if (this.windows.has(tabId)) return
     const place = this.placeFor(tabId)
-    const window = this.options.createWindow(tabId, place.bounds, tabWindowTitle(sesh, tab))
+    const window = this.options.createWindow(tabId, place.bounds, title)
     if (place.maximised) window.maximize()
     const entry: Entry = { window, dockOnClose: true }
     this.windows.set(tabId, entry)
@@ -121,6 +127,31 @@ export class FloatingWindows extends EventEmitter<{
     this.windows.get(tabId)?.window.close()
   }
 
+  /** Closes a window because what it showed is gone, which is not docking it. */
+  closeWithoutDocking(tabId: string): void {
+    const entry = this.windows.get(tabId)
+    if (!entry) return
+    entry.dockOnClose = false
+    entry.window.close()
+  }
+
+  /** Every id with a place, floating now or not. */
+  placedKeys(): string[] {
+    return [...new Set([...this.places.keys(), ...this.windows.keys()])]
+  }
+
+  /** Takes a saved place, fitted fully on a connected screen, for the next time `tabId` floats. */
+  setPlace(tabId: string, place: FloatingPlace): void {
+    const { screens } = this.options
+    const bounds = fitOnScreen(place.bounds, screens.workAreas(), screens.primaryWorkArea())
+    this.places.set(tabId, { bounds, maximised: place.maximised })
+  }
+
+  /** Forgets the place of something that no longer exists. */
+  forget(tabId: string): void {
+    this.places.delete(tabId)
+  }
+
   /**
    * Follows the open seshes and their tabs: titles change with them, and the window of a tab that closed closes
    * without docking. Places of closed tabs are forgotten.
@@ -134,8 +165,7 @@ export class FloatingWindows extends EventEmitter<{
       if (title !== undefined) {
         entry.window.setTitle(title)
       } else {
-        entry.dockOnClose = false
-        entry.window.close()
+        this.closeWithoutDocking(tabId)
       }
     }
   }
@@ -164,7 +194,6 @@ export class FloatingWindows extends EventEmitter<{
    * The states of a sesh that came back without its conversation wait until it is restored, as on trying again.
    */
   restore(saved: FloatingState[], open: OpenSesh[]): void {
-    const { screens } = this.options
     const withoutScreen = new Set(open.flatMap(({ sesh, status }) => (hasConversationScreen(status) ? [] : [sesh.id])))
     const tabs = new Map<string, { sesh: Sesh; tab?: NamedTab }>(
       open.flatMap((openSesh) => [
@@ -181,7 +210,7 @@ export class FloatingWindows extends EventEmitter<{
       }
       const found = tabs.get(tabId)
       if (!found) continue
-      this.places.set(tabId, { bounds: fitOnScreen(bounds, screens.workAreas(), screens.primaryWorkArea()), maximised })
+      this.setPlace(tabId, { bounds, maximised })
       if (floating) this.float(found.sesh, found.tab)
     }
   }
@@ -202,7 +231,11 @@ export class FloatingWindows extends EventEmitter<{
     const last = this.places.get(tabId)
     if (last) return { ...last, bounds: keepOnScreen(last.bounds, screens.workAreas(), screens.primaryWorkArea()) }
     const main = this.options.mainWindowBounds()
-    return { bounds: firstFloatBounds(main, screens.workAreaMatching(main), this.windows.size), maximised: false }
+    const workArea = screens.workAreaMatching(main)
+    const bounds = this.options.firstBounds
+      ? this.options.firstBounds(main, workArea, this.windows.size)
+      : firstFloatBounds(main, workArea, this.windows.size)
+    return { bounds, maximised: false }
   }
 
   private schedulePlaceRecord(tabId: string, entry: Entry): void {

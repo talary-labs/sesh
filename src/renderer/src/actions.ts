@@ -4,7 +4,7 @@ import type { ListEntry, ListLayoutPatch } from '../../shared/sesh-list'
 import type { SettingsPatch } from '../../shared/settings'
 import { CONVERSATION_TAB_LABEL, isConversationTab, namedTabs, seshIdOfTab } from '../../shared/tabs'
 import type { OpenWebResult } from '../../shared/web'
-import { shownOpenSesh, useAppStore, type OpenDialog } from './store'
+import { neighbourSesh, showableHere, shownOpenSesh, useAppStore, type OpenDialog } from './store'
 import { seshTabs, showsInSesh } from './tabs/tab-list'
 import { focusTab } from './terminal/focus-registry'
 import { errorMessage } from '../../shared/errors'
@@ -111,6 +111,12 @@ function reportShown(seshId: string, takeKeyboard: boolean): void {
   quietly('show the sesh', window.sesh.seshes.focus(seshId, takeKeyboard))
 }
 
+/** Tells the main process that this window moved to a sesh by itself, which it ignores when another window shows it. */
+function reportMovedTo(seshId: string): void {
+  reportedSeshId = seshId
+  quietly('show the sesh', window.sesh.seshes.shows(seshId))
+}
+
 /**
  * Shows a sesh, and has the main process bring it forward with its web windows. With `focus` (a click, the session
  * list, starting a sesh) the window showing its terminal becomes active and its terminal takes the keyboard, even when
@@ -118,23 +124,28 @@ function reportShown(seshId: string, takeKeyboard: boolean): void {
  */
 export function showSesh(seshId: string, { focus }: { focus: boolean }): void {
   chosenByUser = true
-  reportedSeshId = seshId
-  useAppStore.getState().show(seshId)
-  reportShown(seshId, focus)
+  const state = useAppStore.getState()
+  // A sesh this window cannot show, as its split floats elsewhere, is only brought forward where it shows.
+  if (showableHere(state, seshId)) {
+    state.show(seshId)
+    reportShown(seshId, focus)
+  } else quietly('show the sesh', window.sesh.seshes.focus(seshId, focus))
 }
 
 /** Shows a sesh the main process asked to show; it knows already. */
 export function showRequested(seshId: string): void {
   chosenByUser = true
+  const state = useAppStore.getState()
+  if (!showableHere(state, seshId)) return
   reportedSeshId = seshId
-  useAppStore.getState().show(seshId)
+  state.show(seshId)
 }
 
 /** Shows the sesh that was shown when sesh last stopped, unless the user has chosen one since it started. */
 export function showRestored(seshId: string | null): void {
-  if (seshId === null || chosenByUser) return
+  if (seshId === null || chosenByUser || !showableHere(useAppStore.getState(), seshId)) return
   useAppStore.getState().show(seshId)
-  reportShown(seshId, false)
+  reportMovedTo(seshId)
 }
 
 /**
@@ -145,7 +156,7 @@ export function reportShownChanges(): Unsubscribe {
   return useAppStore.subscribe((state, previous) => {
     const shown = state.shownSeshId
     if (shown === previous.shownSeshId || shown === null || shown === reportedSeshId) return
-    reportShown(shown, false)
+    reportMovedTo(shown)
   })
 }
 
@@ -156,9 +167,8 @@ export function retryRestore(seshId: string): void {
 
 /** Shows the next (1) or previous (-1) sesh, as switching by keyboard does. */
 export function showNeighbourSesh(step: 1 | -1): void {
-  useAppStore.getState().showNeighbour(step)
-  const { shownSeshId } = useAppStore.getState()
-  if (shownSeshId) showSesh(shownSeshId, { focus: false })
+  const next = neighbourSesh(useAppStore.getState(), step)
+  if (next !== undefined) showSesh(next, { focus: false })
 }
 
 /** Floats a tab in a window of its own, or docks it back into the main window when it floats. */

@@ -2,6 +2,7 @@ import type { SavedGroup } from '../web/extension/sesh-groups'
 import type { SeshToSave } from '../seshes/sesh-manager'
 import type { FloatingState } from '../windows/floating-windows'
 import type { SavedSplit } from '../splits/splits'
+import type { SavedSplitFloat } from '../windows/floating-splits'
 import type { SavedWebWindow, Workspace } from './workspace'
 
 /** How long after the last change the workspace is saved. */
@@ -12,6 +13,7 @@ export interface WorkspaceKeeperOptions {
   seshes(): SeshToSave[]
   floating(): FloatingState[]
   splits?(): SavedSplit[]
+  floatingSplits?(): SavedSplitFloat[]
   web(): SavedWebWindow[]
   /** Which sesh each browser tab group is. */
   groups?(): SavedGroup[]
@@ -86,11 +88,13 @@ export class WorkspaceKeeper {
     })
     const groups = this.options.groups?.() ?? []
     const splits = this.options.splits?.() ?? []
+    const floatingSplits = this.options.floatingSplits?.() ?? []
     const now: Workspace = {
       seshes,
       floating: this.options.floating(),
       web: this.options.web(),
       ...(splits.length > 0 ? { splits } : {}),
+      ...(floatingSplits.length > 0 ? { floatingSplits } : {}),
       ...(groups.length > 0 ? { groups } : {}),
     }
     const from = this.options.restoredFrom
@@ -124,6 +128,8 @@ function withRest(now: Workspace, from: Workspace): Workspace {
     ...(from.splits ?? []).filter(({ seshIds }) => !seshIds.some((id) => inSplit.has(id))),
   ]
   if (splits.length > 0) merged.splits = splits
+  const floatingSplits = rest(now.floatingSplits ?? [], from.floatingSplits ?? [], ({ splitId }) => splitId)
+  if (floatingSplits.length > 0) merged.floatingSplits = floatingSplits
   const groups = rest(now.groups ?? [], from.groups ?? [], ({ key }) => key)
   return groups.length > 0 ? { ...merged, groups } : merged
 }

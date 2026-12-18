@@ -1,7 +1,7 @@
 import { beforeEach, describe, expect, it } from 'vitest'
 import { NO_BACKGROUND_WORK, type OpenSesh } from '../../shared/sesh'
 import type { Split } from '../../shared/splits'
-import { useAppStore } from './store'
+import { showableHere, useAppStore } from './store'
 
 function open(id: string): OpenSesh {
   return {
@@ -33,6 +33,8 @@ describe('app store', () => {
       notices: [],
       splits: [],
       seshDrag: null,
+      ownSplitId: null,
+      floatingSplits: [],
       heldActiveOrder: null,
       activeHolds: { pointer: false, focus: false, drag: false },
     }),
@@ -66,6 +68,49 @@ describe('app store', () => {
     store.show('b')
     store.setSplits([])
     expect(shown()).toBe('b')
+  })
+
+  it('shows another sesh in the main window when the shown one’s split floats, and none when all float', () => {
+    const store = useAppStore.getState()
+    store.setSeshes([open('a'), open('b'), open('c')])
+    store.setSplits([split('a', 'b')])
+    store.show('a')
+    store.setFloatingSplits([{ splitId: 'one', shownSeshId: 'a' }])
+    expect(shown()).toBe('c')
+    expect(showableHere(useAppStore.getState(), 'a')).toBe(false)
+    store.setSeshes([open('a'), open('b')])
+    expect(shown()).toBeNull()
+    // Docked again, the main window shows a sesh once more.
+    store.setFloatingSplits([])
+    expect(shown()).not.toBeNull()
+  })
+
+  it('keeps the shown sesh in the main window when a split it is not in floats or docks', () => {
+    const store = useAppStore.getState()
+    store.setSeshes([open('a'), open('b'), open('c')])
+    store.setSplits([split('a', 'b')])
+    store.show('c')
+    store.setFloatingSplits([{ splitId: 'one', shownSeshId: 'a' }])
+    store.setFloatingSplits([])
+    expect(shown()).toBe('c')
+  })
+
+  it('shows only its own split’s seshes in a split’s floating window, starting with the pane main kept', () => {
+    useAppStore.setState({ ownSplitId: 'one' })
+    const store = useAppStore.getState()
+    store.setSeshes([open('a'), open('b'), open('c')])
+    store.setSplits([split('a', 'b')])
+    // Not before the main process has said which pane has the keyboard.
+    expect(shown()).toBeNull()
+    store.setFloatingSplits([{ splitId: 'one', shownSeshId: 'b' }])
+    expect(shown()).toBe('b')
+    expect(showableHere(useAppStore.getState(), 'c')).toBe(false)
+    store.showNeighbour(1)
+    expect(['a', 'b']).toContain(shown())
+    // The shown pane's sesh closes: the other pane.
+    store.show('b')
+    store.setSplits([split('a', 'c')])
+    expect(shown()).toBe('a')
   })
 
   it('holds the Active order still for as long as a sesh is dragged', () => {

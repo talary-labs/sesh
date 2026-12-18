@@ -1,8 +1,7 @@
 import { useState, type DragEvent } from 'react'
 import { rectStyle, type Rect } from './pane-rects'
 import { dropZones, type SeshDrag } from './drop-zones'
-import { PANE_DRAG_TYPE, SESH_DRAG_TYPE, dropOnZone } from './split-actions'
-import { useAppStore } from '../store'
+import { PANE_DRAG_TYPE, SESH_DRAG_TYPE, dropOnZone, setSeshDrag } from './split-actions'
 import styles from './Split.module.css'
 
 interface DropZonesProps {
@@ -50,7 +49,7 @@ export function DropZones({ drag, shown, rects, name, maximisedPanes }: DropZone
           onDragLeave={() => setOver((current) => (current === zone.key ? null : current))}
           onDrop={(event) => {
             event.preventDefault()
-            useAppStore.getState().setSeshDrag(null)
+            setSeshDrag(null)
             dropOnZone(drag.seshId, zone.action)
           }}
         >

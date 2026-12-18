@@ -1,5 +1,12 @@
 import path from 'node:path'
-import { MAX_PANES, isJoinPlace, isSplitLayout, type JoinPlace, type SplitLayout } from '../../shared/splits'
+import {
+  MAX_PANES,
+  isJoinPlace,
+  isSplitLayout,
+  type JoinPlace,
+  type SeshDrag,
+  type SplitLayout,
+} from '../../shared/splits'
 import { SUGGESTION_ANSWERS, type SuggestionAnswer } from '../../shared/bookmarks/suggestions'
 import type { BookmarkDraft, BookmarkRef } from '../../shared/bookmarks/types'
 import { isDoNotDisturbDuration, type DoNotDisturbDuration } from '../../shared/do-not-disturb'
@@ -56,6 +63,14 @@ export function terminalSize(value: unknown, name: string): number {
 export function joinPlace(value: unknown): JoinPlace {
   if (!isJoinPlace(value)) throw new InvalidInputError('place must be before, after or bottom')
   return value
+}
+
+/** A drag of a sesh or pane, of the sesh `openSeshId` accepts. */
+export function seshDrag(value: unknown, openSeshId: (seshId: unknown) => string): SeshDrag {
+  if (!isRecord(value) || (value.from !== 'active' && value.from !== 'pane')) {
+    throw new InvalidInputError('drag must name a sesh and where it is dragged from')
+  }
+  return { seshId: openSeshId(value.seshId), from: value.from }
 }
 
 export function splitLayout(value: unknown): SplitLayout {

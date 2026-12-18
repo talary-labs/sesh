@@ -94,12 +94,15 @@ function openSesh(id: string): OpenSesh {
 describe('showing seshes', () => {
   const resolved = () => Promise.resolve()
   let api: {
-    seshes: { focus: ReturnType<typeof vi.fn> }
+    seshes: Record<'focus' | 'shows', ReturnType<typeof vi.fn>>
     floating: Record<'toggle' | 'dock', ReturnType<typeof vi.fn>>
   }
 
   beforeEach(() => {
-    api = { seshes: { focus: vi.fn(resolved) }, floating: { toggle: vi.fn(resolved), dock: vi.fn(resolved) } }
+    api = {
+      seshes: { focus: vi.fn(resolved), shows: vi.fn(resolved) },
+      floating: { toggle: vi.fn(resolved), dock: vi.fn(resolved) },
+    }
     vi.stubGlobal('window', { sesh: api })
     useAppStore.setState({ seshes: [openSesh('a'), openSesh('b')], shownSeshId: 'a', floatingTabIds: ['b'] })
   })
@@ -136,12 +139,12 @@ describe('showing seshes', () => {
       useAppStore.getState().setSeshes([openSesh('a')])
       showRequested('a')
       useAppStore.getState().setSeshes([openSesh('a')])
-      expect(api.seshes.focus.mock.calls).toEqual([
-        ['b', true],
-        ['a', false],
-      ])
+      expect(api.seshes.focus.mock.calls).toEqual([['b', true]])
+      // Said as a move of its own, which the main process ignores when another window shows the sesh.
+      expect(api.seshes.shows.mock.calls).toEqual([['a']])
       showRequested('b')
-      expect(api.seshes.focus).toHaveBeenCalledTimes(2)
+      expect(api.seshes.focus).toHaveBeenCalledTimes(1)
+      expect(api.seshes.shows).toHaveBeenCalledTimes(1)
     } finally {
       stop()
     }

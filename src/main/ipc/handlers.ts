@@ -40,6 +40,8 @@ import { fakePid, fakeTitle } from '../web/fake-browsers'
 import type { WebWindows } from '../web/web-windows'
 import type { SeshWindows } from '../windows/sesh-windows'
 import type { Splits } from '../splits/splits'
+import type { FloatingSplits } from '../windows/floating-splits'
+import { splitOf, type SeshDrag } from '../../shared/splits'
 import {
   InvalidInputError,
   MAX_ID_LENGTH,
@@ -51,6 +53,7 @@ import {
   bookmarkTags,
   bool,
   joinPlace,
+  seshDrag,
   rowsOfShares,
   shares,
   splitLayout,
@@ -77,6 +80,9 @@ export interface IpcServices {
   notices: Notices
   windows: SeshWindows
   splits: Splits
+  floatingSplits: FloatingSplits
+  /** Says to every window that a sesh or pane is being dragged, or no longer. */
+  broadcastDrag: (drag: SeshDrag | null) => void
   web: WebWindows
   agentPages: AgentPages
   agentMarkdown: AgentMarkdown
@@ -169,6 +175,8 @@ function invokeHandlers({
   notices,
   windows,
   splits,
+  floatingSplits,
+  broadcastDrag,
   web,
   agentPages,
   agentMarkdown,
@@ -211,9 +219,15 @@ function invokeHandlers({
     return seshId
   }
 
-  /** Refuses a change to the splits from a window that does not show them, such as a tab's floating window. */
-  const fromSplitWindow = (event: IpcMainInvokeEvent): void => {
-    if (!windows.isMain(event.sender)) throw new InvalidInputError('this window cannot change splits')
+  const splitIdOf = (seshId: string): string | undefined => splitOf(splits.list(), seshId)?.id
+  /**
+   * Refuses a change to a split from a window that does not show it. With `fromActive` the main window may change a
+   * floating split too: the Active section adds to, takes out of, floats and docks any split.
+   */
+  const fromSplitWindow = (event: IpcMainInvokeEvent, splitId: string | undefined, fromActive = false): void => {
+    if (!windows.mayChangeSplit(event.sender, splitId, { fromActive })) {
+      throw new InvalidInputError('this window cannot change that split')
+    }
   }
 
   const doNotDisturbScope = (seshId: unknown): DoNotDisturbScope =>
@@ -237,6 +251,7 @@ function invokeHandlers({
       seshes.adopt(text(conversationId, 'conversationId', MAX_ID_LENGTH), bool(force, 'force')),
     'seshes:focus': (_event, seshId, takeKeyboard) =>
       windows.bringForward(openSeshId(seshId), { takeKeyboard: bool(takeKeyboard, 'takeKeyboard') }),
+    'seshes:shows': (event, seshId) => windows.shownBy(event.sender, openSeshId(seshId)),
     'seshes:set-keep-awake': (_event, seshId, keepAwake) =>
       seshes.setKeepAwake(knownSeshId(seshId), bool(keepAwake, 'keepAwake')),
     'seshes:end-wait': (_event, seshId) => {
@@ -252,33 +267,46 @@ function invokeHandlers({
     'seshes:resume': (_event, seshId) => seshes.resume(openSeshId(seshId)),
     'splits:list': () => splits.list(),
     'splits:join': (event, seshId, targetSeshId, place) => {
-      fromSplitWindow(event)
-      return splits.join(openSeshId(seshId), openSeshId(targetSeshId), joinPlace(place))
+      const target = openSeshId(targetSeshId)
+      fromSplitWindow(event, splitIdOf(target), true)
+      return splits.join(openSeshId(seshId), target, joinPlace(place))
     },
     'splits:swap': (event, seshId, otherSeshId) => {
-      fromSplitWindow(event)
-      splits.swap(openSeshId(seshId), openSeshId(otherSeshId))
+      const swapped = openSeshId(seshId)
+      fromSplitWindow(event, splitIdOf(swapped))
+      splits.swap(swapped, openSeshId(otherSeshId))
     },
     'splits:leave': (event, seshId) => {
-      fromSplitWindow(event)
       const leaving = openSeshId(seshId)
+      fromSplitWindow(event, splitIdOf(leaving), true)
       splits.leave(leaving, () => windows.leavingSplit(leaving))
     },
     'splits:set-maximised': (event, seshId, maximised) => {
-      fromSplitWindow(event)
-      splits.setMaximised(openSeshId(seshId), bool(maximised, 'maximised'))
+      const pane = openSeshId(seshId)
+      fromSplitWindow(event, splitIdOf(pane))
+      splits.setMaximised(pane, bool(maximised, 'maximised'))
     },
+    'splits:float': (event, splitId, shownSeshId) => {
+      const floated = text(splitId, 'splitId', MAX_ID_LENGTH)
+      fromSplitWindow(event, floated, true)
+      floatingSplits.float(floated, shownSeshId === null ? undefined : openSeshId(shownSeshId))
+    },
+    'splits:dock': (event, splitId) => {
+      const docked = text(splitId, 'splitId', MAX_ID_LENGTH)
+      fromSplitWindow(event, docked, true)
+      floatingSplits.dock(docked)
+    },
+    'splits:floating': () => floatingSplits.list(),
+    'splits:set-drag': (_event, drag) => broadcastDrag(drag === null ? null : seshDrag(drag, openSeshId)),
     'splits:set-layout': (event, splitId, layout) => {
-      fromSplitWindow(event)
-      splits.setLayout(text(splitId, 'splitId', MAX_ID_LENGTH), splitLayout(layout))
+      const laidOut = text(splitId, 'splitId', MAX_ID_LENGTH)
+      fromSplitWindow(event, laidOut)
+      splits.setLayout(laidOut, splitLayout(layout))
     },
     'splits:set-shares': (event, splitId, rowShares, columnShares) => {
-      fromSplitWindow(event)
-      splits.setShares(
-        text(splitId, 'splitId', MAX_ID_LENGTH),
-        shares(rowShares, 'rowShares'),
-        rowsOfShares(columnShares, 'columnShares'),
-      )
+      const sized = text(splitId, 'splitId', MAX_ID_LENGTH)
+      fromSplitWindow(event, sized)
+      splits.setShares(sized, shares(rowShares, 'rowShares'), rowsOfShares(columnShares, 'columnShares'))
     },
     'floating:toggle': (_event, tabId) => windows.toggleFloating(openTabId(tabId)),
     'floating:dock': (_event, tabId) => windows.dock(text(tabId, 'tabId', MAX_ID_LENGTH)),

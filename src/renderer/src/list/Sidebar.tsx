@@ -76,6 +76,7 @@ export function Sidebar() {
   const {
     seshes,
     splits,
+    floatingSplits,
     heldActiveOrder,
     floatingTabIds,
     listEntries,
@@ -90,6 +91,7 @@ export function Sidebar() {
     useShallow((state) => ({
       seshes: state.seshes,
       splits: state.splits,
+      floatingSplits: state.floatingSplits,
       heldActiveOrder: state.heldActiveOrder,
       floatingTabIds: state.floatingTabIds,
       listEntries: state.listEntries,
@@ -340,6 +342,7 @@ export function Sidebar() {
           label={menuLabel(menu.target)}
           items={menuItems(menu.target, listLayout, pins, fileManagerName(window.sesh.platform), {
             splits,
+            floatingSplitIds: floatingSplits.map(({ splitId }) => splitId),
             shownSeshId,
             name: (seshId) => {
               const sesh = open.get(seshId)?.sesh

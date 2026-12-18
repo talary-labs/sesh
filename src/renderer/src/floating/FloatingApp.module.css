@@ -37,3 +37,18 @@
   flex-shrink: 0;
   font-weight: 600;
 }
+
+/* The names of the seshes of a floating split. */
+.splitNames {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+  color: var(--text-muted);
+}
+
+.splitMain {
+  flex: 1;
+  min-height: 0;
+}

@@ -54,7 +54,19 @@ describe('WorkspaceStore', () => {
 
   it('keeps the splits, and leaves out one it cannot read', () => {
     const dir = tempDir()
-    const split = { seshIds: ['s1', 's2'], layout: 'tiled', rowShares: [0.6, 0.4], columnShares: [[1], [1]] }
+    const split = {
+      id: 'split-1',
+      seshIds: ['s1', 's2'],
+      layout: 'tiled',
+      rowShares: [0.6, 0.4],
+      columnShares: [[1], [1]],
+    }
+    const float = {
+      splitId: 'split-1',
+      bounds: { x: 10, y: 20, width: 900, height: 500 },
+      maximised: false,
+      floating: true,
+    }
     writeFileSync(
       path.join(dir, 'workspace.json'),
       JSON.stringify({
@@ -62,10 +74,13 @@ describe('WorkspaceStore', () => {
         workspace: {
           ...workspace,
           splits: [split, { seshIds: ['s1'], layout: 'columns' }, { seshIds: ['a', 'b'], layout: 'grid' }, 7],
+          floatingSplits: [float, { splitId: 'split-1', bounds: { x: 0, y: 0, width: -1, height: 5 } }, 'x'],
         },
       }),
     )
-    expect(new WorkspaceStore(dir, vi.fn()).get().splits).toEqual([split])
+    const kept = new WorkspaceStore(dir, vi.fn()).get()
+    expect(kept.splits).toEqual([split])
+    expect(kept.floatingSplits).toEqual([float])
   })
 
   it('leaves out entries it cannot read and keeps the rest', () => {

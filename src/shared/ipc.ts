@@ -1,5 +1,6 @@
 import type { AgentRequest } from './agent-requests'
-import type { JoinPlace, Split, SplitLayout } from './splits'
+import type { JoinPlace, SeshDrag, Split, SplitLayout } from './splits'
+import type { FloatingSplit } from './floating'
 import type {
   Bookmark,
   BookmarkDraft,
@@ -63,6 +64,11 @@ export interface InvokeChannels {
    * `takeKeyboard` that window becomes active and its terminal gets the keyboard.
    */
   'seshes:focus': { args: [seshId: string, takeKeyboard: boolean]; result: void }
+  /**
+   * Says that the window asking now shows an open sesh, having moved to it by itself. Nothing happens when that sesh
+   * shows in another window, such as its split's floating window.
+   */
+  'seshes:shows': { args: [seshId: string]; result: void }
   'seshes:set-keep-awake': { args: [seshId: string, keepAwake: boolean]; result: void }
   /** Ends the wait the agent of an open sesh declared. */
   'seshes:end-wait': { args: [seshId: string]; result: void }
@@ -91,6 +97,14 @@ export interface InvokeChannels {
   'splits:leave': { args: [seshId: string]; result: void }
   /** Lets one pane fill its split, the others hidden but kept; or shows every pane of its split again. */
   'splits:set-maximised': { args: [seshId: string, maximised: boolean]; result: void }
+  /** Floats a split in a window of its own; the pane with the keyboard keeps it there. */
+  'splits:float': { args: [splitId: string, shownSeshId: string | null]; result: void }
+  /** Docks a floating split back into the main window. */
+  'splits:dock': { args: [splitId: string]; result: void }
+  /** The splits that float now. */
+  'splits:floating': { args: []; result: FloatingSplit[] }
+  /** Says to every window that a sesh or pane is being dragged, or with null that the drag ended. */
+  'splits:set-drag': { args: [drag: SeshDrag | null]; result: void }
   'splits:set-layout': { args: [splitId: string, layout: SplitLayout]; result: void }
   /** Sets the sizes of a split's rows and panes, as shares. */
   'splits:set-shares': { args: [splitId: string, rowShares: number[], columnShares: number[][]]; result: void }
@@ -258,6 +272,9 @@ export interface EventChannels {
   /** The ids of the tabs that float, after any of them floated or docked. */
   'floating:changed': [tabIds: string[]]
   'splits:changed': [splits: Split[]]
+  'splits:floating-changed': [floating: FloatingSplit[]]
+  /** A sesh or pane is being dragged in some window, or with null no longer. */
+  'splits:drag': [drag: SeshDrag | null]
   'list:changed': [entries: ListEntry[]]
   /** The main process changed the layout itself, such as forgetting hidden ids no longer in the list. */
   'list:layout-changed': [layout: ListLayout]
@@ -319,6 +336,7 @@ export interface SeshApi {
     /** Takes a conversation started outside sesh into a new sesh and resumes it. */
     adopt: Invoke<'seshes:adopt'>
     focus: Invoke<'seshes:focus'>
+    shows: Invoke<'seshes:shows'>
     setKeepAwake: Invoke<'seshes:set-keep-awake'>
     endWait: Invoke<'seshes:end-wait'>
     showTab: Invoke<'seshes:show-tab'>
@@ -341,6 +359,12 @@ export interface SeshApi {
     swap: Invoke<'splits:swap'>
     leave: Invoke<'splits:leave'>
     setLayout: Invoke<'splits:set-layout'>
+    float: Invoke<'splits:float'>
+    dock: Invoke<'splits:dock'>
+    floating: Invoke<'splits:floating'>
+    setDrag: Invoke<'splits:set-drag'>
+    onFloatingChanged: On<'splits:floating-changed'>
+    onDrag: On<'splits:drag'>
     setMaximised: Invoke<'splits:set-maximised'>
     setShares: Invoke<'splits:set-shares'>
     onChanged: On<'splits:changed'>

@@ -10,6 +10,7 @@ import { useAppStore } from '../store'
 import { statusText } from './sesh-labels'
 import { shortcutKey } from '../shortcuts'
 import { SplitLayoutSwitch } from '../split/SplitLayoutSwitch'
+import { SplitFloatButton } from '../split/SplitFloatButton'
 import { Button } from '../components/Button'
 import styles from './SeshHeader.module.css'
 import { SeshNames } from './SeshNames'
@@ -96,6 +97,7 @@ export function SeshHeader({
             onClick={() => onClose(shown.sesh.id)}
           />
           <SplitLayoutSwitch />
+          <SplitFloatButton />
         </>
       )}
       <div className={styles.app}>

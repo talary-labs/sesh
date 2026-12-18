@@ -185,3 +185,8 @@
   color: var(--text);
   font-size: 11px;
 }
+
+/* A split that floats in a window of its own: two thin lines in place of the full one, as it is not in this window. */
+.split[data-floating='true'] {
+  border-left-style: double;
+}

@@ -1,11 +1,7 @@
-import { MAX_PANES, SPLIT_FULL_TEXT, type JoinPlace, type Split } from '../../../shared/splits'
+import { MAX_PANES, SPLIT_FULL_TEXT, type JoinPlace, type SeshDrag, type Split } from '../../../shared/splits'
 import type { Rect } from './pane-rects'
 
-/** What is being dragged: a sesh from its Active entry, or a pane by its header. */
-export interface SeshDrag {
-  seshId: string
-  from: 'active' | 'pane'
-}
+export type { SeshDrag }
 
 /** A place to drop on the shown sesh or split, and what a drop there does. */
 export interface Zone {

@@ -113,6 +113,24 @@ describe('Splits', () => {
     expect(splits.list()[0]?.maximised).toBe('a')
   })
 
+  it('keeps the id a split was saved with, so what is saved by split id still finds it', () => {
+    const { splits } = service()
+    splits.join('b', 'a', 'after')
+    const [saved] = splits.snapshot()
+    const next = service().splits
+    next.restore(
+      [
+        { ...saved, id: 'kept-id' },
+        { ...saved, id: 'kept-id', seshIds: ['c', 'd'] },
+      ],
+      new Set(['a', 'b', 'c', 'd']),
+    )
+    const ids = next.list().map((split) => split.id)
+    expect(ids[0]).toBe('kept-id')
+    // The second one saved under the same id gets a new one.
+    expect(ids[1]).toMatch(/^split-\d+$/)
+  })
+
   it('does not put a sesh in two restored splits', () => {
     const { splits } = service()
     splits.restore(

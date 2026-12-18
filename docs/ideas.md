@@ -448,8 +448,9 @@ The owner's requests while using sesh day to day, newest last. Each is discussed
     - A split is a group in Active: its seshes next to each other, joined by a line at their side. A sesh is dragged
       into a group, from group to group, or out of one there. Active still has no reordering by hand; a group sorts
       by its most recent sesh.
-    - Next, as its own change `split-view-float`: the whole split in a window of its own, docked back like a floating
-      tab.
+    - Done in `split-view-float`: a split floats in a window of its own and docks back, several can float at once,
+      each window's place comes back after a restart, and a sesh dragged from Active can be dropped on a floating
+      split.
     - Later, if wanted: a fourth pane, two by two.
 52. **A Pages panel: the pages the owner uses, learned from the browser** (2026-12-18, to do, after split view). The
     owner has 4 bookmarks and still searches in the browser: the search box is hidden in a sesh's "+" menu, and a
@@ -480,7 +481,6 @@ The owner's requests while using sesh day to day, newest last. Each is discussed
 54. **The repo is public** (2026-12-18; no behaviour, so no OpenSpec change). Security and contribution pages, a pull
     request template, commits under a no-reply address, and the owner's working notes and review pictures kept out
     of the repo.
-      tab, and a drop target for seshes dragged from Active.
 
 ## Ideas, not planned yet
 

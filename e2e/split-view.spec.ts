@@ -1,108 +1,20 @@
-import type { Locator } from '@playwright/test'
-import type { JoinPlace } from '../src/shared/splits'
-import { expect, folder, test, type SeshApp, type TestDirs } from './harness'
-
-/** The area that shows the shown sesh or the panes of the shown split. */
-function area(sesh: SeshApp) {
-  return sesh.page.locator('[data-split-layout]')
-}
-
-/** A sesh's pane of the shown split. */
-function pane(sesh: SeshApp, seshId: string) {
-  return sesh.page.locator(`section[data-pane][data-sesh-id="${seshId}"]`)
-}
-
-function paneHeader(sesh: SeshApp, seshId: string) {
-  return sesh.page.locator(`[data-pane-header="${seshId}"]`)
-}
-
-/** A place to drop on the shown sesh or split, by its key, shown while a sesh is dragged. */
-function zone(sesh: SeshApp, key: string) {
-  return sesh.page.locator(`[data-zone="${key}"]`)
-}
-
-/** The groups of splits in the Active section. */
-function groups(sesh: SeshApp) {
-  return sesh.activeSection().locator('[data-split-group]')
-}
-
-function layoutSwitch(sesh: SeshApp) {
-  return sesh.header().locator('[data-split-layout-switch]')
-}
-
-/** Starts one sesh per name, each in a folder of that name, and resolves to their ids in that order. */
-async function startSeshes(sesh: SeshApp, dirs: TestDirs, ...names: string[]): Promise<string[]> {
-  const ids: string[] = []
-  for (const name of names) ids.push(await sesh.startSesh(folder(dirs, name)))
-  return ids
-}
-
-/** Puts a sesh beside another without dragging, as set-up. */
-async function join(sesh: SeshApp, seshId: string, target: string, place: JoinPlace = 'after'): Promise<void> {
-  await sesh.page.evaluate(([id, to, where]) => window.sesh.splits.join(id, to, where), [
-    seshId,
-    target,
-    place,
-  ] as const)
-}
-
-/** One split of these seshes, in columns, in this order. */
-async function splitOf(sesh: SeshApp, ...ids: string[]): Promise<void> {
-  for (let index = 1; index < ids.length; index++) await join(sesh, ids[index] ?? '', ids[index - 1] ?? '')
-  await expect(sesh.page.locator(`[data-split-group]:has([data-sesh-id="${ids[0]}"]) [role="tab"]`)).toHaveCount(
-    ids.length,
-  )
-}
-
-/** The seshes of the shown split in reading order: left to right, the top row first. */
-async function paneIds(sesh: SeshApp): Promise<string[]> {
-  const panes = await sesh.page.locator('section[data-pane]').evaluateAll((sections) =>
-    sections.map((section) => {
-      const { top, left } = section.getBoundingClientRect()
-      return { id: section.getAttribute('data-sesh-id') ?? '', top: Math.round(top), left: Math.round(left) }
-    }),
-  )
-  return panes.sort((a, b) => a.top - b.top || a.left - b.left).map(({ id }) => id)
-}
-
-async function box(locator: Locator): Promise<{ x: number; y: number; width: number; height: number }> {
-  const found = await locator.boundingBox()
-  if (!found) throw new Error('nothing drawn to measure')
-  return found
-}
-
-/** Drags `source` and drops it on the middle of `target`, which may show only once the drag has started. */
-async function dragOnto(sesh: SeshApp, source: Locator, target: Locator, drop = true): Promise<void> {
-  const from = await box(source)
-  await sesh.page.mouse.move(from.x + from.width / 2, from.y + from.height / 2)
-  await sesh.page.mouse.down()
-  // The first moves start the drag.
-  await sesh.page.mouse.move(from.x + from.width / 2 + 12, from.y + from.height / 2 + 12, { steps: 4 })
-  await expect(target).toBeVisible()
-  const to = await box(target)
-  await sesh.page.mouse.move(to.x + to.width / 2, to.y + to.height / 2, { steps: 6 })
-  // One more move once the pointer is there, as a drag over a place that was just drawn can miss its first moves.
-  await sesh.page.mouse.move(to.x + to.width / 2 + 3, to.y + to.height / 2 + 3, { steps: 2 })
-  if (drop) await sesh.page.mouse.up()
-}
-
-/** Waits until the screen of a sesh's terminal is as wide as its pane, as it is a moment after the layout changes. */
-async function fitted(sesh: SeshApp, ...seshIds: string[]): Promise<void> {
-  for (const seshId of seshIds) {
-    await expect
-      .poll(async () => {
-        const { cols } = await sesh.page.evaluate((id) => window.sesh.terminal.snapshot(id), seshId)
-        const { width } = await box(sesh.terminal(seshId))
-        // A character of the terminal is between 6 and 12 pixels wide.
-        return cols * 6 < width && cols * 12 > width
-      })
-      .toBe(true)
-  }
-}
-
-async function screenshot(sesh: SeshApp, name: string): Promise<void> {
-  await sesh.page.screenshot({ path: test.info().outputPath(`${name}.png`) })
-}
+import { expect, test } from './harness'
+import {
+  area,
+  box,
+  dragOnto,
+  fitted,
+  groupOf as groupWith,
+  groups,
+  layoutSwitch,
+  pane,
+  paneHeader,
+  paneIds,
+  screenshot,
+  splitOf,
+  startSeshes,
+  zone,
+} from './split-helpers'
 
 test('a sesh dropped on another in Active, or at the right of the shown sesh, makes two columns', async ({
   sesh,
@@ -285,7 +197,7 @@ test('a split is a group in Active: a sesh is dragged into a group, to another g
   await splitOf(sesh, a, b)
   await splitOf(sesh, c, d)
   await sesh.setWindowWidth(1400)
-  const groupOf = (seshId: string) => sesh.activeSection().locator(`[data-split-group]:has([data-sesh-id="${seshId}"])`)
+  const groupOf = (seshId: string) => groupWith(sesh, seshId)
   await expect(groups(sesh)).toHaveCount(2)
   await expect(groupOf(a)).toHaveAttribute('aria-label', 'Split of shop-api, docs-site')
   await expect(sesh.activeEntry(a).locator('[data-split-mark="split"]')).toBeVisible()
@@ -310,7 +222,7 @@ test('a split is a group in Active: a sesh is dragged into a group, to another g
   await expect(groups(sesh)).toHaveCount(1)
   await expect(groupOf(a)).toHaveAttribute('aria-label', 'Split of shop-api, docs-site, billing')
   await expect.poll(() => paneIds(sesh)).toEqual([a, b, d])
-  await fitted(sesh, a, b, d)
+  await fitted(sesh, [a, b, d])
   await screenshot(sesh, 'active-with-a-group')
 
   // Into a group, from no split.

@@ -13,7 +13,7 @@ import {
   toggleListCollapsed,
   zoom,
 } from '../actions'
-import { showNeighbourPane, toggleMaximised } from '../split/split-actions'
+import { showNeighbourPane, toggleFloatingSplit, toggleMaximised } from '../split/split-actions'
 import { shortcutFor, type ShortcutAction } from '../shortcuts'
 import { useAppStore } from '../store'
 
@@ -32,6 +32,7 @@ function runShortcut(action: ShortcutAction): void {
     'next-pane': () => showNeighbourPane(1),
     'previous-pane': () => showNeighbourPane(-1),
     'maximise-pane': toggleMaximised,
+    'float-split': toggleFloatingSplit,
     'float-sesh': () => {
       const tabId = shownTabId()
       if (tabId) toggleFloating(tabId)

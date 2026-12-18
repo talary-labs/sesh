@@ -5,8 +5,9 @@ import { syncFromMain } from '../sync-from-main'
 import { focusTab } from '../terminal/focus-registry'
 
 /**
- * Keeps the app store in step with the main process, and reports back a shown sesh the store changes by itself. The
- * sesh shown when sesh last stopped is shown again once it is restored.
+ * Keeps the app store in step with the main process, and reports back a shown sesh the store changes by itself. In
+ * the main window, the sesh shown when sesh last stopped is shown again once it is restored. A split's floating
+ * window keeps in step the same way, without what only the main window says to the user.
  */
 export function useMainProcessSync(): void {
   useEffect(() => {
@@ -14,6 +15,9 @@ export function useMainProcessSync(): void {
       setSeshes,
       setFloatingTabIds,
       setSplits,
+      setFloatingSplits,
+      setSeshDrag,
+      ownSplitId,
       setSettings,
       setListEntries,
       setListLayout,
@@ -45,6 +49,7 @@ export function useMainProcessSync(): void {
       notifications,
       doNotDisturb,
     } = window.sesh
+    const main = ownSplitId === null
     const unsubscribers = [
       syncFromMain(list.onChanged, list.entries, setListEntries),
       syncFromMain(list.onLayoutChanged, list.layout, setListLayout),
@@ -52,6 +57,8 @@ export function useMainProcessSync(): void {
       syncFromMain(seshes.onChanged, seshes.list, setSeshes),
       syncFromMain(floating.onChanged, floating.list, setFloatingTabIds),
       syncFromMain(splits.onChanged, splits.list, setSplits),
+      syncFromMain(splits.onFloatingChanged, splits.floating, setFloatingSplits),
+      splits.onDrag(setSeshDrag),
       syncFromMain(settings.onChanged, settings.get, setSettings),
       syncFromMain(web.onChanged, web.list, setWebWindows),
       syncFromMain(agentRequests.onChanged, agentRequests.list, setAgentRequests),
@@ -59,24 +66,31 @@ export function useMainProcessSync(): void {
       syncFromMain(bookmarkSuggestions.onChanged, bookmarkSuggestions.list, setBookmarkSuggestions),
       syncFromMain(notifications.onChanged, notifications.list, setNotifications),
       syncFromMain(doNotDisturb.onChanged, doNotDisturb.state, setDoNotDisturb),
-      doNotDisturb.onEnded((ended) => {
-        addArrived(ended)
-        // Shown here, so main need not keep it for a window that starts later.
-        void doNotDisturb.takeEnded()
-      }),
       seshes.onShowRequested(showRequested),
       reportShownChanges(),
-      app.onNotice((message) => addNotices([message])),
-      app.onCloseRequested((question) => openDialog({ kind: 'close-sesh', question })),
-      app.onUpdateWaiting(() => openDialog({ kind: 'update-waiting' })),
       seshes.onMemory(setMemory),
       terminal.onFocus(focusTab),
+      // What sesh says to the user once shows in the main window only.
+      ...(main
+        ? [
+            doNotDisturb.onEnded((ended) => {
+              addArrived(ended)
+              // Shown here, so main need not keep it for a window that starts later.
+              void doNotDisturb.takeEnded()
+            }),
+            app.onNotice((message) => addNotices([message])),
+            app.onCloseRequested((question) => openDialog({ kind: 'close-sesh', question })),
+            app.onUpdateWaiting(() => openDialog({ kind: 'update-waiting' })),
+          ]
+        : []),
     ]
     loadInstalledBrowsers()
-    void app.notices().then(addNotices)
-    // A list that was due before this window listened.
-    void doNotDisturb.takeEnded().then((ended) => ended && addArrived(ended))
-    void seshes.shown().then(showRestored, () => undefined)
+    if (main) {
+      void app.notices().then(addNotices)
+      // A list that was due before this window listened.
+      void doNotDisturb.takeEnded().then((ended) => ended && addArrived(ended))
+      void seshes.shown().then(showRestored, () => undefined)
+    }
     return () => {
       for (const unsubscribe of unsubscribers) unsubscribe()
     }

@@ -1,4 +1,5 @@
 import { MAX_KEPT_TABS, isWebAddress, type KeptTab, type SavedGroup } from '../web/extension/sesh-groups'
+import type { SavedSplitFloat } from '../windows/floating-splits'
 import { parseSplit } from '../../shared/splits'
 import type { SavedSplit } from '../splits/splits'
 import { join } from 'node:path'
@@ -56,18 +57,30 @@ function parseWorkspace(saved: unknown): Workspace | undefined {
     floating: listOf(saved.floating, parseSavedFloat),
     web: listOf(saved.web, parseWeb),
     ...splitsOf(saved.splits),
+    ...floatingSplitsOf(saved.floatingSplits),
     ...groupsOf(saved.groups),
   }
 }
 
 function splitsOf(value: unknown): { splits?: SavedSplit[] } {
-  const splits = listOf(value, (item) => {
-    const split = parseSplit(item, '')
-    if (!split) return undefined
-    const { id: _id, ...kept } = split
-    return kept
-  })
+  // A split saved before splits kept their ids gets one when it is restored.
+  const splits = listOf(value, (item) => parseSplit(item, ''))
   return splits.length > 0 ? { splits } : {}
+}
+
+function floatingSplitsOf(value: unknown): { floatingSplits?: SavedSplitFloat[] } {
+  const floatingSplits = listOf(value, (item): SavedSplitFloat | undefined => {
+    const bounds = isRecord(item) ? parseRect(item.bounds) : undefined
+    if (!isRecord(item) || typeof item.splitId !== 'string' || !bounds) return undefined
+    return {
+      splitId: item.splitId,
+      bounds,
+      maximised: item.maximised === true,
+      floating: item.floating === true,
+      ...(typeof item.shownSeshId === 'string' ? { shownSeshId: item.shownSeshId } : {}),
+    }
+  })
+  return floatingSplits.length > 0 ? { floatingSplits } : {}
 }
 
 function groupsOf(value: unknown): { groups?: SavedGroup[] } {

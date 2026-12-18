@@ -23,6 +23,7 @@ import {
   joinSplit,
   endSeshDrag,
   leaveSplit,
+  setSeshDrag,
   startSeshDrag,
 } from '../split/split-actions'
 import { activityText } from '../../../shared/activity-text'
@@ -84,6 +85,8 @@ export function ActiveSeshes(props: ActiveSeshesProps) {
   const { splits } = props
   const drag = useAppStore((state) => state.seshDrag)
   const allSplits = useAppStore((state) => state.splits)
+  const floatingSplits = useAppStore((state) => state.floatingSplits)
+  const floats = (splitId: string): boolean => floatingSplits.some((floating) => floating.splitId === splitId)
   /** The split's group, or the place outside every group, that the dragged sesh is over. */
   const [overPlace, setOverPlace] = useState<string | null>(null)
   const over = drag ? overPlace : null
@@ -117,7 +120,7 @@ export function ActiveSeshes(props: ActiveSeshesProps) {
     event.stopPropagation()
     const drop = dropFor(place)
     setOverPlace(null)
-    useAppStore.getState().setSeshDrag(null)
+    setSeshDrag(null)
     const group = place && 'split' in place ? allSplits.find((split) => split.id === place.split) : undefined
     if (drop === 'join' && group) addToSplit(drag.seshId, group)
     else if (drop === 'split' && place && 'sesh' in place) void joinSplit(drag.seshId, place.sesh, 'after')
@@ -131,7 +134,12 @@ export function ActiveSeshes(props: ActiveSeshesProps) {
     const split = blockOf.get(seshId)?.split
     if (!split) return undefined
     const others = split.seshIds.filter((id) => id !== seshId).map((id) => names.get(id) ?? 'a sesh not listed')
-    return { others, maximised: split.maximised === seshId, hidden: split.maximised !== undefined }
+    return {
+      others,
+      maximised: split.maximised === seshId,
+      hidden: split.maximised !== undefined,
+      floating: floats(split.id),
+    }
   }
   const splitGroup = (block: ActiveSplit) => {
     const { split } = block
@@ -145,6 +153,7 @@ export function ActiveSeshes(props: ActiveSeshesProps) {
         className={styles.split}
         data-split-group={split.id}
         data-shown={split.id === shownSplitId}
+        data-floating={floats(split.id)}
         data-drop={drop}
         onDragOver={(event) => onDragOver(event, { split: split.id })}
         onDragLeave={onDragLeave}
@@ -347,10 +356,15 @@ interface SplitMark {
   maximised: boolean
   /** Whether another pane fills the split, so this one is hidden. */
   hidden: boolean
+  /** Whether the split floats in a window of its own. */
+  floating: boolean
 }
 
-function splitText({ others, maximised, hidden }: SplitMark): string {
-  const withOthers = `In a split with ${others.join(', ')}`
+/** Said of a sesh whose split floats. */
+const SPLIT_FLOATS_TEXT = 'Its split floats in a window of its own: click to bring that window forward'
+
+function splitText({ others, maximised, hidden, floating }: SplitMark): string {
+  const withOthers = `In a split with ${others.join(', ')}${floating ? `. ${SPLIT_FLOATS_TEXT}` : ''}`
   if (maximised) return `${withOthers}. Maximised: the other panes are hidden`
   return hidden ? `${withOthers}. Hidden while another pane is maximised: click to maximise this one` : withOthers
 }
@@ -432,6 +446,14 @@ function ActiveEntry({
           ) : (
             <Columns2 size={12} className={styles.splitMark} data-split-mark="split" aria-label={splitText(split)} />
           ))}
+        {split?.floating && !floating && (
+          <PictureInPicture2
+            size={14}
+            className={styles.floatingMark}
+            data-split-floats
+            aria-label={SPLIT_FLOATS_TEXT}
+          />
+        )}
         {floating && <PictureInPicture2 size={14} className={styles.floatingMark} aria-label={FLOATING_TEXT} />}
         {dropTarget?.over && <span className={styles.entryDrop}>Split with this sesh</span>}
       </button>

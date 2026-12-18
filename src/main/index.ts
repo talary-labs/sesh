@@ -61,7 +61,14 @@ import { shownWith, splitOf } from '../shared/splits'
 import { WorkspaceStore } from './restore/workspace-store'
 import { createFakeWebWindows } from './web/fake-browsers'
 import { isTagWindow } from './web/tag-window'
-import { createFloatingWindow, electronScreens, onScreensChanged } from './windows/floating-window'
+import {
+  createFloatingSplitWindow,
+  createFloatingWindow,
+  electronScreens,
+  firstSplitBounds,
+  onScreensChanged,
+} from './windows/floating-window'
+import { FloatingSplits } from './windows/floating-splits'
 import { FloatingWindows } from './windows/floating-windows'
 import { SeshWindows } from './windows/sesh-windows'
 import { raiseWindow } from './windows/raise-window'
@@ -295,9 +302,21 @@ void app.whenReady().then(() => {
     isQuitting: () => lifecycle.isQuitting,
   })
   const splits = new Splits()
+  const floatingSplits = new FloatingSplits({
+    windows: new FloatingWindows({
+      createWindow: createFloatingSplitWindow,
+      screens: electronScreens,
+      mainWindowBounds: () => mainWindow.getNormalBounds(),
+      isQuitting: () => lifecycle.isQuitting,
+      firstBounds: firstSplitBounds,
+    }),
+    splits: () => splits.list(),
+    sesh: (seshId) => seshes.get(seshId),
+  })
   const windows = new SeshWindows({
     main: mainWindow,
     floating,
+    floatingSplits,
     openSesh: (seshId) => seshes.list().find(({ sesh }) => sesh.id === seshId),
     showTab: (tabId) => seshes.showTab(tabId),
     onScreensChanged,
@@ -305,12 +324,10 @@ void app.whenReady().then(() => {
     shownWith: (seshId) => shownWith(splits.list(), seshId),
     panesWith: (seshId) => splitOf(splits.list(), seshId)?.seshIds ?? [seshId],
     onShown: (seshId, front) => {
-      if (front) {
-        keeper.setShown(seshId)
-        splits.shown(seshId)
-      }
+      if (front) splits.shown(seshId)
       lookedAt(seshId)
     },
+    onMainShown: (seshId) => keeper.setShown(seshId),
     onLookedAt: (seshId) => lookedAt(seshId),
   })
   // Bringing a window to the front that shows a sesh is looking at it.
@@ -371,6 +388,7 @@ void app.whenReady().then(() => {
     seshes: () => seshes.toSave(),
     floating: () => floating.snapshot(),
     splits: () => splits.snapshot(),
+    floatingSplits: () => floatingSplits.snapshot(),
     web: () => web.toSave(),
     groups: () => web.groupsToSave(),
     isKept: (conversationId) => lookup.find(conversationId) !== undefined,
@@ -382,6 +400,7 @@ void app.whenReady().then(() => {
   notices.on('added', (message) => broadcast('app:notice', message))
   seshes.on('changed', (open) => {
     floating.update(open)
+    floatingSplits.update()
     web.update(open)
     agentRequests.keepOnly(open.map(({ sesh }) => sesh.id))
     bookmarkSuggestions.keepOnly(open.map(({ sesh }) => sesh.id))
@@ -463,9 +482,16 @@ void app.whenReady().then(() => {
   floating.on('placed', keep)
   splits.on('changed', (current) => {
     broadcast('splits:changed', current)
-    windows.shownSplitChanged()
+    floatingSplits.update()
+    windows.viewsChanged()
     keep()
   })
+  floatingSplits.on('changed', (current) => {
+    broadcast('splits:floating-changed', current)
+    windows.viewsChanged()
+    keep()
+  })
+  floatingSplits.on('placed', keep)
   web.on('changed', (current) => {
     broadcast('web:changed', current)
     keep()
@@ -498,7 +524,7 @@ void app.whenReady().then(() => {
     .catch(() => [])
     .then((running) =>
       restoring
-        ? restoreWorkspace(saved, { seshes, floating, web, keeper, splits }, running)
+        ? restoreWorkspace(saved, { seshes, floating, web, keeper, splits, floatingSplits }, running)
         : seshes.restore([], running, false),
     )
   registerIpc({
@@ -512,6 +538,8 @@ void app.whenReady().then(() => {
     notices,
     windows,
     splits,
+    floatingSplits,
+    broadcastDrag: (drag) => broadcast('splits:drag', drag),
     web,
     agentPages,
     agentMarkdown,

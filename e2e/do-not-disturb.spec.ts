@@ -86,10 +86,19 @@ test('a timed Do not disturb ends by itself and lists what arrived', async ({ di
   const all = sesh.doNotDisturb('all')
   await all.choose('15 minutes')
   await expect(all.control).toHaveAttribute('data-on', 'true')
-  // Another program's window is in front when the time runs out.
-  await sesh.app.evaluate(({ BrowserWindow }) => {
-    for (const window of BrowserWindow.getAllWindows()) window.blur()
-  })
+  // Another program's window is in front when the time runs out. Windows would give the focus back when a window of
+  // another test closes, so sesh's windows cannot take it until then.
+  await expect
+    .poll(() =>
+      sesh.app.evaluate(({ BrowserWindow }) => {
+        for (const window of BrowserWindow.getAllWindows()) {
+          window.blur()
+          window.setFocusable(false)
+        }
+        return BrowserWindow.getFocusedWindow() === null
+      }),
+    )
+    .toBe(true)
   finishTurn(sesh, a, 'Done meanwhile.')
 
   const entries = arrivedList(sesh).getByRole('listitem')

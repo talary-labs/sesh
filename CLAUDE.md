@@ -3,7 +3,7 @@
 sesh is a session-first desktop app for agent sessions. Read `README.md` for what it is, and `docs/ideas.md` for every
 idea, its priority and what has been decided.
 
-Continuing on Windows: read `docs/handoff-windows.md`.
+Continuing on Windows: read `docs/handoff-windows.md`, the owner's working notes, kept out of the repo.
 
 ## Words
 
@@ -32,7 +32,7 @@ Features are built one OpenSpec change at a time, from the top of `docs/ideas.md
      the same thing, or share a slow set-up. Deleting or skipping a test, or removing checks, needs the owner's yes; the
      timings report lists every test that no longer runs. A change speeds up only its own tests; slowness elsewhere,
      or creep in `e2e/timings-history.md`, becomes its own change in `docs/ideas.md`.
-   - The change's scenarios checked by hand (a hand-check task for the owner, listed in `docs/handoff-windows.md`).
+   - The change's scenarios checked by hand (a hand-check task for the owner, listed in the owner's working notes).
 6. Archive the change (`/opsx:archive`) on the branch, so the main specs are updated before the merge. A change is
    never merged unarchived.
 7. Save the final full run as the new baseline (`npm run test:e2e:timings -- --save-baseline`, which also adds a line

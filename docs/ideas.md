@@ -443,7 +443,7 @@ The owner's requests while using sesh day to day, newest last. Each is discussed
   641) in the sandbox, and fail changes that do not touch floating windows. Find where the size rounds, and fix it
   rather than allow more pixels.
 - **A faster floating test** (done in `faster-floating-test`, 2026-11-16: 21.5 s to 3.7 s, the same 300 wheel steps sent in the page in one call). `floating.spec.ts:177` (the whole history scrolls back after floating and docking) takes
-  21.5 s, twice any other end-to-end test. It is the next one to speed up (see "Test time" in `docs/handoff-windows.md`).
+  21.5 s, twice any other end-to-end test. It is the next one to speed up.
 - **The agent can see the page you are looking at,** so "this ticket" or "this PR" means something to it.
 - **A sesh extension for Edge** (now item 24, with the Claude extension for page reading). Extensions do not trip bot checks (password managers are extensions), and an
   extension sees every tab. It would let sesh:

@@ -77,6 +77,6 @@ export function ensureShortcutAppId(): void {
       console.warn(`The shortcut ${shortcut} could not be given sesh's application id.`)
     }
   } catch {
-    // No such shortcut: toasts may not show until the owner makes one (see docs/handoff-windows.md).
+    // No such shortcut: toasts may not show until the owner makes one.
   }
 }

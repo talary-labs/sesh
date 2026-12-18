@@ -55,6 +55,8 @@ export const SETTING_FIELDS: { [K in keyof Settings]: SettingField<Settings[K]> 
   agentThisPage: agentOpenChoice,
   webBrowser: { is: isBrowserId, expected: `one of ${BROWSER_IDS.join(', ')}` },
   suggestBookmarks: onOff,
+  pagesFromHistory: onOff,
+  agentSeesHistory: onOff,
   groupActiveByFolder: onOff,
   groupConversationsByFolder: onOff,
   notificationsThisSeshOnly: onOff,

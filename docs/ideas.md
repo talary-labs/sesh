@@ -491,7 +491,8 @@ The owner's requests while using sesh day to day, newest last. Each is discussed
       each window's place comes back after a restart, and a sesh dragged from Active can be dropped on a floating
       split.
     - Later, if wanted: a fourth pane, two by two.
-52. **A Pages panel: the pages the owner uses, learned from the browser** (2026-12-18, to do, after split view). The
+52. **A Pages panel: the pages the owner uses, learned from the browser** (2026-12-18; step 1 done in `pages-panel`,
+    step 2 to do). The
     owner has 4 bookmarks and still searches in the browser: the search box is hidden in a sesh's "+" menu, and a
     page must be saved before sesh knows it. Wanted: sesh learns the pages from what the owner visits, as a
     browser's address bar does, but shown as a list to pick from.
@@ -513,7 +514,11 @@ The owner's requests while using sesh day to day, newest last. Each is discussed
       history offered as smart addresses with a blank (many pages that differ only by a number), tuned on what step
       1 showed.
     - Not wanted: reading other browsers than the one sesh opens pages in.
-    - To prove first: reading the history while the browser runs.
+    - Proven: the history is read while the browser runs, from a copy of its file, with the database Node ships.
+      On profiles of 61 MB and up to 14,000 addresses a read took about 0.2 s. No new dependency.
+    - Step 1 as built: Ctrl+Shift+P; the existing search box stays for smart addresses; a smart address is not
+      opened with no sesh shown; the history part is on at first. The filter and the score are general rules, to be
+      tuned on real use.
 53. **Only real work is counted as background work** (2026-12-18, done in `background-count-real-work`). A helper
     the agent named showed as working while it waited for work, and a watch on a page counted for days. Both are
     listed ("idle", "watching") and no longer counted, so neither keeps the PC awake.

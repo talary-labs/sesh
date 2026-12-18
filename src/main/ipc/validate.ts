@@ -1,4 +1,5 @@
 import path from 'node:path'
+import type { PagePin } from '../../shared/pages'
 import {
   MAX_PANES,
   isJoinPlace,
@@ -95,6 +96,14 @@ export function rowsOfShares(value: unknown, name: string): number[][] {
     throw new InvalidInputError(`${name} must be a list of 1 or 2 rows`)
   }
   return value.map((row) => shares(row, name))
+}
+
+/** A pin of the Pages panel: a site or a page, by its key. */
+export function pagePin(value: unknown): PagePin {
+  if (!isRecord(value) || (value.kind !== 'site' && value.kind !== 'page')) {
+    throw new InvalidInputError('pin must be of a site or a page')
+  }
+  return { kind: value.kind, key: text(value.key, 'key', MAX_URL_LENGTH) }
 }
 
 export function listIndex(value: unknown, name: string): number {

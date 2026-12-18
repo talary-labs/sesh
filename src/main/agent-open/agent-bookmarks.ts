@@ -1,4 +1,5 @@
 import { positionalValues, searchBookmarks } from '../../shared/bookmarks/search'
+import { searchPages, type Page } from '../../shared/pages'
 import { secretIn } from '../../shared/bookmarks/secrets'
 import { escapeBraces, parseTemplate, templateMatches, templateText } from '../../shared/bookmarks/template'
 import type { Blank, BookmarkItem } from '../../shared/bookmarks/types'
@@ -9,9 +10,13 @@ import type { OpenAnswer } from './protocol'
 
 /** Most favourites listed at once; the agent narrows the list with words. */
 const MAX_LISTED_FAVOURITES = 200
+/** Most history pages listed at once. */
+const MAX_LISTED_HISTORY = 50
 
 export interface AgentBookmarksOptions {
   bookmarks: Pick<Bookmarks, 'applicable' | 'favourites'>
+  /** The pages of the browser's history, which the agent sees only when the owner allows it in Settings. */
+  history?: { allowed(): boolean; pages(): Promise<Page[]> }
   /** The folder of an open sesh. */
   folderOf(seshId: string): string | undefined
   pages: Pick<AgentPages, 'handle'>
@@ -77,9 +82,29 @@ export class AgentBookmarks {
   list(seshId: string, target: string, words: readonly string[]): Promise<OpenAnswer> {
     const folder = this.options.folderOf(seshId)
     if (folder === undefined) return Promise.resolve(notOpen())
+    if (target === 'history') return this.historyText(words).then((message) => ({ outcome: 'listed', message }))
     const message =
       target === 'favourites' ? this.favouritesText(words) : ownText(this.options.bookmarks.applicable(folder), words)
     return Promise.resolve({ outcome: 'listed', message })
+  }
+
+  /** The history pages worth listing, most used first, or that the owner has not allowed the agent to see them. */
+  private async historyText(words: readonly string[]): Promise<string> {
+    const { history } = this.options
+    if (!history?.allowed()) {
+      return "The user has not allowed the agent to see the browser's history. They can allow it in sesh's Settings."
+    }
+    const all = await history.pages()
+    const query = words.join(' ')
+    const shown = query ? searchPages(all, query) : all
+    if (shown.length === 0) return query ? `No page of the browser's history matches "${query}".` : 'No history pages.'
+    const lines = shown.slice(0, MAX_LISTED_HISTORY).map((page) => `  ${page.name}  ${page.address}`)
+    const more = shown.length - lines.length
+    return [
+      "Pages of the user's browser history, most used first. Open one with: sesh-open <address>",
+      ...lines,
+      ...(more > 0 ? [`  ...and ${more} more; add words to narrow the list.`] : []),
+    ].join('\n')
   }
 
   private favouritesText(words: readonly string[]): string {

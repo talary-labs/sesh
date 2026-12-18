@@ -150,6 +150,12 @@ describe('sesh-open', () => {
       args: ['grafana'],
     })
     expect((await run(['--favourites', '--bookmarks'])).asked[0]?.[1]).toMatchObject({ target: 'favourites' })
+    expect((await run(['--bookmarks', '--history', 'board'])).asked[0]?.[1]).toMatchObject({
+      target: 'history',
+      args: ['board'],
+    })
+    expect((await run(['--bookmarks', '--history', '--favourites'])).code).toBe(2)
+    expect((await run(['--history', 'a.com'])).code).toBe(2)
     expect((await run(['--bookmarks', '--edge'])).code).toBe(2)
   })
 

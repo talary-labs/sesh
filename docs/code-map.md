@@ -54,6 +54,7 @@ uses (a **sesh** is one task's session; its **conversation** is the Claude Code 
 | Split view: several seshes shown together | `src/main/splits`, and `src/main/windows/floating-splits.ts` for splits that float | `src/renderer/src/split`, the groups in `src/renderer/src/list/ActiveSeshes.tsx`, and `src/renderer/src/floating/FloatingSplitApp.tsx` for a floating split's window | `src/shared/splits.ts` |
 | Floating windows | `src/main/windows` | `src/renderer/src/floating` | `src/shared/floating.ts` |
 | Bookmarks | `src/main/bookmarks` | `src/renderer/src/bookmarks` | `src/shared/bookmarks` |
+| The Pages panel: bookmarks, favourites and the browser's history by site | `src/main/pages` (`browser-history.ts` reads a copy of the browser's history file, `pages.ts` lists, pins and opens) | `src/renderer/src/pages` | `src/shared/pages.ts` (the noise filter, the score, the grouping and the search) |
 | What's new: the release notes inside sesh | `src/main/release-notes` | `src/renderer/src/whats-new` | `src/shared/release-notes.ts` |
 | Notifications and Do not disturb | `src/main/notifications` (`do-not-disturb.ts` turns it on and off, ends a timed one and says what arrived) | `src/renderer/src/notifications` | `src/shared/notifications.ts`, `do-not-disturb.ts` |
 | The session list (panels, search, hiding) | `src/main/list` | `src/renderer/src/list` | `src/shared/sesh-list.ts`, `list-panels.ts` |

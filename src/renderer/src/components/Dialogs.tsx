@@ -5,6 +5,7 @@ import { shownOpenSesh, useAppStore } from '../store'
 import { BookmarkForm } from '../bookmarks/BookmarkForm'
 import { BookmarkSearch } from '../bookmarks/BookmarkSearch'
 import { BookmarksDialog } from '../bookmarks/BookmarksDialog'
+import { PagesPanel } from '../pages/PagesPanel'
 import { CloseSeshDialog } from '../sesh/CloseSeshDialog'
 import { ConfirmDialog } from './ConfirmDialog'
 import { HelpDialog } from './HelpDialog'
@@ -89,6 +90,8 @@ export function Dialogs() {
           onClose={closeDialog}
         />
       )
+    case 'pages':
+      return <PagesPanel seshId={shown?.id ?? null} seshFolder={shownFolder} onClose={closeDialog} />
     case 'bookmarks':
       return <BookmarksDialog {...(shownFolder ? { seshFolder: shownFolder } : {})} onClose={closeDialog} />
     case 'bookmark-form': {

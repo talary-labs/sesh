@@ -41,6 +41,7 @@ function runShortcut(action: ShortcutAction): void {
     'toggle-list': toggleList,
     'toggle-list-collapsed': toggleListCollapsed,
     'open-web-page': () => shownSeshId && openDialog({ kind: 'bookmark-search', seshId: shownSeshId }),
+    pages: () => openDialog({ kind: 'pages' }),
     'zoom-in': () => zoom(1),
     'zoom-out': () => zoom(-1),
     'zoom-reset': () => zoom(0),

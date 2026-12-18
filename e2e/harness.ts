@@ -979,6 +979,51 @@ export function writeFavourites(dirs: TestDirs, roots: object, browser = 'edge')
   return file
 }
 
+/** One made-up visit of a test's browser history. */
+export interface MadeUpVisit {
+  address: string
+  title: string
+  visits: number
+  /** How many days ago it was last visited. */
+  daysAgo: number
+  typed?: number
+  hidden?: boolean
+}
+
+/**
+ * Writes the browser's history file for its default profile with made-up visits, as Edge and the other Chromium
+ * browsers keep it. sesh itself writes it, as it has the database built in whatever runs the tests.
+ */
+export async function writeHistory(sesh: SeshApp, visits: readonly MadeUpVisit[], browser = 'edge'): Promise<void> {
+  const profile = path.join(sesh.dirs.browserData, browser, 'Default')
+  mkdirSync(profile, { recursive: true })
+  await sesh.app.evaluate(
+    (_electron, { file, rows }) => {
+      const { DatabaseSync } = process.getBuiltinModule('node:sqlite')
+      const database = new DatabaseSync(file)
+      try {
+        database.exec(
+          `DROP TABLE IF EXISTS urls;
+           CREATE TABLE urls (id INTEGER PRIMARY KEY AUTOINCREMENT, url LONGVARCHAR, title LONGVARCHAR,
+             visit_count INTEGER DEFAULT 0 NOT NULL, typed_count INTEGER DEFAULT 0 NOT NULL,
+             last_visit_time INTEGER NOT NULL, hidden INTEGER DEFAULT 0 NOT NULL)`,
+        )
+        const insert = database.prepare(
+          'INSERT INTO urls (url, title, visit_count, typed_count, last_visit_time, hidden) VALUES (?, ?, ?, ?, ?, ?)',
+        )
+        for (const row of rows) {
+          // The browser counts microseconds from the year 1601.
+          const visited = (BigInt(Date.now() - row.daysAgo * 86_400_000) + 11_644_473_600_000n) * 1000n
+          insert.run(row.address, row.title, row.visits, row.typed ?? 0, visited, row.hidden ? 1 : 0)
+        }
+      } finally {
+        database.close()
+      }
+    },
+    { file: path.join(profile, 'History'), rows: [...visits] },
+  )
+}
+
 /**
  * Keeps a packaged sesh drawing while its window is behind others. Playwright gives a development build these switches
  * through its own loader, which a packaged app does not run; without them a click can wait forever for a frame.

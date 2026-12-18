@@ -45,6 +45,8 @@ export type OpenDialog =
   | { kind: 'missing-pin'; folder: string }
   /** The search box over a sesh's bookmarks; with `start`, it opens straight on that bookmark's blanks. */
   | { kind: 'bookmark-search'; seshId: string; start?: BookmarkRef }
+  /** The panel of bookmarks, favourites and visited pages, by site. */
+  | { kind: 'pages' }
   /** The Bookmarks window, to add, change, pin and delete bookmarks. */
   | { kind: 'bookmarks' }
   /** Adding or changing one bookmark; `seshFolder` is the shown sesh's folder, offered as a folder for it. */

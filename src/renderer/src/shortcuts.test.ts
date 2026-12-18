@@ -10,6 +10,7 @@ describe('shortcuts', () => {
   it('maps the app shortcuts', () => {
     expect(shortcutFor(key({ key: 'T', code: 'KeyT', ctrlKey: true, shiftKey: true }))).toBe('new-sesh')
     expect(shortcutFor(key({ key: 'W', code: 'KeyW', ctrlKey: true, shiftKey: true }))).toBe('close-sesh')
+    expect(shortcutFor(key({ key: 'P', code: 'KeyP', ctrlKey: true, shiftKey: true }))).toBe('pages')
     expect(shortcutFor(key({ key: 'Tab', ctrlKey: true }))).toBe('next-sesh')
     expect(shortcutFor(key({ key: 'Tab', ctrlKey: true, shiftKey: true }))).toBe('previous-sesh')
     expect(shortcutFor(key({ key: 'PageDown', ctrlKey: true }))).toBe('next-sesh')
@@ -42,6 +43,8 @@ describe('shortcuts', () => {
   })
 
   it('leaves the keys the agent uses alone', () => {
+    // Ctrl+P is the shell's "previous command"; only Ctrl+Shift+P is sesh's.
+    expect(shortcutFor(key({ key: 'p', code: 'KeyP', ctrlKey: true }))).toBeUndefined()
     const agentKeys: KeyInput[] = [
       key({ key: 't', code: 'KeyT', ctrlKey: true }),
       key({ key: 'r', code: 'KeyR', ctrlKey: true }),

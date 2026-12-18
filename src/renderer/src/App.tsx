@@ -44,6 +44,7 @@ export function App() {
           floatingTabIds={floatingTabIds}
           onClose={(seshId) => void requestClose(seshId)}
           onNewSesh={() => void newSesh()}
+          onPages={() => openDialog({ kind: 'pages' })}
           unreadNotifications={unread}
           unreadThisSeshOnly={unreadThisSeshOnly}
           onNotifications={() => openDialog({ kind: 'notifications' })}

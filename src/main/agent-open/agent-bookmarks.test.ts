@@ -1,12 +1,13 @@
 import { describe, expect, it } from 'vitest'
 import type { Favourite } from '../../shared/bookmarks/types'
+import type { Page } from '../../shared/pages'
 import { Bookmarks } from '../bookmarks/bookmarks'
 import { AgentBookmarks } from './agent-bookmarks'
 import type { OpenAnswer } from './protocol'
 
 const SUPPORT = 'C:\\dev\\support'
 
-function setup(favourites: Favourite[] = [], problem?: string) {
+function setup(favourites: Favourite[] = [], problem?: string, history?: { allowed: boolean; pages: Page[] }) {
   const own = [
     {
       id: '1',
@@ -46,6 +47,7 @@ function setup(favourites: Favourite[] = [], problem?: string) {
   const offered: [string, string, string][] = []
   const agent = new AgentBookmarks({
     bookmarks,
+    ...(history ? { history: { allowed: () => history.allowed, pages: () => Promise.resolve(history.pages) } } : {}),
     folderOf: (seshId) => (seshId === 'gone' ? undefined : SUPPORT),
     pages: {
       handle: (seshId, address, options) => {
@@ -199,6 +201,39 @@ describe('AgentBookmarks.list', () => {
     const { agent } = setup([], 'Microsoft Edge has no favourites in profile Default.')
     expect((await agent.list('s', 'favourites', [])).message).toBe(
       'Microsoft Edge has no favourites in profile Default.',
+    )
+  })
+
+  it('lists the pages of the history only when the owner allows it', async () => {
+    const visited = (name: string, address: string, score: number): Page => ({
+      key: address,
+      address,
+      name,
+      site: new URL(address).hostname,
+      sources: ['history'],
+      hasBlanks: false,
+      score,
+      visits: 3,
+    })
+    const pages = [
+      visited('Guide', 'https://docs.example.com/guide', 9),
+      visited('Board', 'https://tracker.example.com/board', 4),
+    ]
+    const refused = /has not allowed the agent to see the browser's history/
+    expect((await setup([], undefined, { allowed: false, pages }).agent.list('s', 'history', [])).message).toMatch(
+      refused,
+    )
+    expect((await setup().agent.list('s', 'history', [])).message).toMatch(refused)
+
+    const { agent } = setup([], undefined, { allowed: true, pages })
+    expect((await agent.list('s', 'history', [])).message.split('\n')).toEqual([
+      "Pages of the user's browser history, most used first. Open one with: sesh-open <address>",
+      '  Guide  https://docs.example.com/guide',
+      '  Board  https://tracker.example.com/board',
+    ])
+    expect((await agent.list('s', 'history', ['board'])).message).not.toContain('Guide')
+    expect((await agent.list('s', 'history', ['nothing'])).message).toBe(
+      'No page of the browser\'s history matches "nothing".',
     )
   })
 })

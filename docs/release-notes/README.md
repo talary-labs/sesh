@@ -19,6 +19,11 @@ the change is merged. The number is checked just before the merge, and a test fa
 than the code it is in. When a release was never published because its build failed, its notes move to the folder of
 the next published release.
 
+## 1.0.41
+
+- **Feature:** [Bookmarks panel](1.0.41/pages-panel.md): the pages you use, by site, from your bookmarks, favourites
+  and browser history, with one search.
+
 ## 1.0.39
 
 - **Improvement:** [Release notes show their type](1.0.39/release-notes-show-their-type.md): each entry says whether

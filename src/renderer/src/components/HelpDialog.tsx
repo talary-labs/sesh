@@ -214,6 +214,14 @@ export function HelpDialog({ hasWhatsNew, onWhatsNew, onClose }: HelpDialogProps
         <kbd>sesh-open plan.md</kbd>; Settings, Markdown files the agent opens, chooses what happens.
       </p>
       <p>
+        Bookmarks in the top bar, <kbd>{shortcutKey('pages')}</kbd>, lists every page you use, by site: your bookmarks,
+        your browser&apos;s favourites and the pages you visit often there, the most used site first. Type to search
+        them all by name and address. A pin keeps a site or a page at the top, and a visited page can be saved as a
+        bookmark from its row. A page opens in the shown sesh, or in your browser when no sesh is shown. The history is
+        read on this computer only and never changed; Settings turns it off, and the agent sees it only when you allow
+        it there.
+      </p>
+      <p>
         Bookmarks open pages you use often in the shown sesh by name. The same box that takes a web address,{' '}
         <kbd>{shortcutKey('open-web-page')}</kbd>, searches them and your browser&apos;s favourites when you type words.
         With nothing typed it also lists the pages open in the sesh, each with a button to save it as a bookmark. A

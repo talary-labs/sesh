@@ -19,6 +19,7 @@ export type ShortcutAction =
   | 'toggle-list'
   | 'toggle-list-collapsed'
   | 'open-web-page'
+  | 'pages'
   | 'zoom-in'
   | 'zoom-out'
   | 'zoom-reset'
@@ -139,6 +140,12 @@ export const SHORTCUTS: Shortcut[] = [
     description:
       'Open a web page or bookmark in the shown sesh: type a web address, or search bookmarks and browser favourites',
     matches: (e) => ctrlShift(e) && (e.code === 'KeyO' || e.code === 'KeyK'),
+  },
+  {
+    action: 'pages',
+    keys: ['Ctrl+Shift+P'],
+    description: 'Open Bookmarks: your bookmarks, favourites and the pages you visit, by site, with a search',
+    matches: (e) => ctrlShift(e) && e.code === 'KeyP',
   },
   {
     action: 'toggle-list',

@@ -17,6 +17,7 @@ import type { AgentRequests } from '../agent-open/agent-requests'
 import type { BookmarkStore } from '../bookmarks/bookmark-store'
 import type { BookmarkSuggestions } from '../bookmarks/bookmark-suggestions'
 import type { Bookmarks } from '../bookmarks/bookmarks'
+import type { Pages } from '../pages/pages'
 import type { MarkdownFiles } from '../markdown/markdown-files'
 import type { DoNotDisturbScope } from '../../shared/do-not-disturb'
 import type { DoNotDisturbService } from '../notifications/do-not-disturb'
@@ -54,6 +55,7 @@ import {
   bookmarkTags,
   bool,
   joinPlace,
+  pagePin,
   seshDrag,
   rowsOfShares,
   shares,
@@ -93,6 +95,7 @@ export interface IpcServices {
   agentRequests: AgentRequests
   markdownFiles: MarkdownFiles
   bookmarks: Bookmarks
+  pages: Pages
   bookmarkStore: BookmarkStore
   bookmarkSuggestions: BookmarkSuggestions
   notifications: NotificationHistory
@@ -189,6 +192,7 @@ function invokeHandlers({
   agentRequests,
   markdownFiles,
   bookmarks,
+  pages,
   bookmarkStore,
   bookmarkSuggestions,
   notifications,
@@ -429,6 +433,9 @@ function invokeHandlers({
       if (!openedOutside) throw new InvalidInputError('only with SESH_FAKE_EDGE=1')
       return [...openedOutside]
     },
+    'pages:list': (_event, seshId) => pages.list(seshId === null ? null : openSeshId(seshId)),
+    'pages:pin': (_event, pin, pinned) => pages.pin(pagePin(pin), bool(pinned, 'pinned')),
+    'pages:open': (_event, seshId, address) => pages.open(seshId === null ? null : openSeshId(seshId), webUrl(address)),
     'bookmarks:list': () => bookmarkStore.list(),
     'bookmarks:overview': () => bookmarks.overview(),
     'bookmarks:for-sesh': (_event, seshId) => bookmarks.forSesh(openSeshId(seshId)),

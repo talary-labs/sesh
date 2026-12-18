@@ -45,7 +45,8 @@ export function bookmarkInstructions(names: readonly string[]): string {
 open one, giving its blanks in order or as blank=value. Fill blanks from the conversation, for example a ticket number
 the user mentioned, or the Azure DevOps organisation and project from the repo's git remote.
 \`sesh-open --bookmarks --favourites [words]\` searches the user's browser favourites; open one with
-\`sesh-open <address>\`. You cannot add or change bookmarks yourself. When the user asks for one, or one would help,
+\`sesh-open <address>\`. \`sesh-open --bookmarks --history [words]\` searches the pages the user visits
+often, only when they allowed it in sesh's Settings; do not ask them to allow it unless they want you to find a page. You cannot add or change bookmarks yourself. When the user asks for one, or one would help,
 run \`sesh-open --suggest-bookmark "<name>" <address>\`, writing a blank as {name}, for example
 \`https://example.com/tickets/{ticket}\`. sesh shows it to the user, who saves it or turns it down.
 ${list}

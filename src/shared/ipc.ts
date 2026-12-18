@@ -1,4 +1,5 @@
 import type { AgentRequest } from './agent-requests'
+import type { PagePin, PagesList } from './pages'
 import type { WhatsNew } from './release-notes'
 import type { JoinPlace, SeshDrag, Split, SplitLayout } from './splits'
 import type { FloatingSplit } from './floating'
@@ -193,6 +194,12 @@ export interface InvokeChannels {
   'agent-requests:dismiss': { args: [requestId: string]; result: void }
   /** With browsers in memory, the addresses and files opened outside sesh. Used by the end-to-end tests. */
   'agent-requests:test-opened-outside': { args: []; result: string[] }
+  /** What the Pages panel lists for an open sesh, or with null for no sesh: bookmarks, favourites and history. */
+  'pages:list': { args: [seshId: string | null]; result: PagesList }
+  /** Keeps a site or a page at the top of the Pages panel, or no longer. */
+  'pages:pin': { args: [pin: PagePin, pinned: boolean]; result: void }
+  /** Opens a page in an open sesh, or with null in the browser outside sesh. Resolves to why it could not, or null. */
+  'pages:open': { args: [seshId: string | null, address: string]; result: string | null }
   /** The owner's own bookmarks. */
   'bookmarks:list': { args: []; result: Bookmark[] }
   /** The owner's bookmarks and the bookmarks files of the open seshes' folders, for the Bookmarks window. */
@@ -307,6 +314,8 @@ export interface EventChannels {
   'notifications:changed': [notifications: SeshNotification[]]
   /** The owner's own bookmarks, after any was added, changed, pinned or deleted. */
   'bookmarks:changed': [bookmarks: Bookmark[]]
+  /** The pinned sites and pages, after they changed. */
+  'pages:pins-changed': [pins: PagePin[]]
   /** To a tag window: the name or colour it shows changed. */
   'tag:changed': [state: TagState]
   'pins:changed': [pins: Pin[]]
@@ -462,6 +471,12 @@ export interface SeshApi {
     dismiss: Invoke<'agent-requests:dismiss'>
     testOpenedOutside: Invoke<'agent-requests:test-opened-outside'>
     onChanged: On<'agent-requests:changed'>
+  }
+  pages: {
+    list: Invoke<'pages:list'>
+    pin: Invoke<'pages:pin'>
+    open: Invoke<'pages:open'>
+    onPinsChanged: On<'pages:pins-changed'>
   }
   bookmarks: {
     list: Invoke<'bookmarks:list'>

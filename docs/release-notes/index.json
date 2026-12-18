@@ -1,6 +1,17 @@
 {
   "releases": [
     {
+      "version": "1.0.41",
+      "features": [
+        {
+          "type": "Feature",
+          "title": "Bookmarks panel",
+          "file": "pages-panel.md",
+          "summary": "the pages you use, by site, from your bookmarks, favourites and browser history, with one search."
+        }
+      ]
+    },
+    {
       "version": "1.0.39",
       "features": [
         {

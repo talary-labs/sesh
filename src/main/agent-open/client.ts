@@ -12,7 +12,7 @@ export const TOKEN_VARIABLE = 'SESH_OPEN_TOKEN'
 const USAGE = `Usage: sesh-open [--browser <name>] <address>
        sesh-open [--markdown | --kind markdown] <file.md>
        sesh-open --bookmark <name> [value | blank=value]...
-       sesh-open --bookmarks [--favourites] [words]...
+       sesh-open --bookmarks [--favourites | --history] [words]...
        sesh-open --suggest-bookmark <name> <address>
        sesh-page (or sesh-open --this-page)
        sesh-wait <time> ["what for"] (or sesh-open --wait ...)
@@ -30,8 +30,9 @@ the usual browser and the output says so.
 --bookmark opens one of the user's bookmarks by name, filling its blanks with
 the values given in order, or by name as blank=value. --bookmarks lists the
 bookmarks for this sesh, narrowed by the words given; with --favourites it
-lists the favourites of the user's browser instead. Bookmarks only open and
-list inside a sesh.
+lists the favourites of the user's browser instead, and with --history the
+pages of its history, when the user has allowed that in sesh's Settings.
+Bookmarks only open and list inside a sesh.
 
 --suggest-bookmark asks the user to save a bookmark. sesh shows it to them, and
 they save it or turn it down; you cannot save it yourself. Write a blank in the
@@ -258,13 +259,16 @@ function parseArgs(args: string[]): Parsed {
     return { bookmark: { kind: 'suggest-bookmark', target: name, args: [address] } }
   }
   if (args.includes('--bookmarks')) {
-    const flags = new Set(['--bookmarks', '--favourites'])
+    const flags = new Set(['--bookmarks', '--favourites', '--history'])
     const words = args.filter((arg) => !flags.has(arg))
     if (words.some((word) => word.startsWith('--'))) return undefined
-    const favourites = args.includes('--favourites')
-    return { bookmark: { kind: 'bookmarks', target: favourites ? 'favourites' : 'own', args: words } }
+    const [favourites, history] = [args.includes('--favourites'), args.includes('--history')]
+    if (favourites && history) return undefined
+    return {
+      bookmark: { kind: 'bookmarks', target: history ? 'history' : favourites ? 'favourites' : 'own', args: words },
+    }
   }
-  const placed = ['--bookmark', '--suggest-bookmark', '--favourites', '--this-page', '--wait']
+  const placed = ['--bookmark', '--suggest-bookmark', '--favourites', '--history', '--this-page', '--wait']
   if (args.some((arg) => placed.includes(arg))) return undefined
   let kind: OpenKind | undefined
   let browser: string | undefined

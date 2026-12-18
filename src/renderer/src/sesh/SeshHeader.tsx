@@ -1,4 +1,14 @@
-import { Bell, CircleHelp, Coffee, PictureInPicture2, Pin, Plus, Settings as SettingsIcon, X } from 'lucide-react'
+import {
+  Bell,
+  Bookmark,
+  CircleHelp,
+  Coffee,
+  PictureInPicture2,
+  Pin,
+  Plus,
+  Settings as SettingsIcon,
+  X,
+} from 'lucide-react'
 import { useMemo, type CSSProperties } from 'react'
 import { isDoNotDisturbOn, type DoNotDisturbState } from '../../../shared/do-not-disturb'
 import type { OpenSesh, Sesh } from '../../../shared/sesh'
@@ -23,6 +33,7 @@ interface SeshHeaderProps {
   floatingTabIds: string[]
   onClose: (seshId: string) => void
   onNewSesh: () => void
+  onPages: () => void
   /** How many notifications the user has not read. */
   unreadNotifications: number
   /** Whether the count is of the shown sesh's notifications only. */
@@ -38,14 +49,15 @@ interface SeshHeaderProps {
 }
 
 /**
- * The bar along the top: the shown sesh with its Do not disturb, keep-awake, pin and close buttons, then New sesh, Do
- * not disturb for all seshes, Notifications, Settings and Help. What is done to one tab is on the tab bar below.
+ * The bar along the top: the shown sesh with its Do not disturb, keep-awake, pin and close buttons, then New sesh,
+ * Bookmarks, Do not disturb for all seshes, Notifications, Settings and Help. What is done to one tab is on the tab bar below.
  */
 export function SeshHeader({
   shown,
   floatingTabIds,
   onClose,
   onNewSesh,
+  onPages,
   unreadNotifications,
   unreadThisSeshOnly,
   onNotifications,
@@ -107,6 +119,13 @@ export function SeshHeader({
           label="New sesh"
           tooltip={`Start a new sesh in a folder (${shortcutKey('new-sesh')})`}
           onClick={onNewSesh}
+        />
+        <Button
+          icon={Bookmark}
+          label="Bookmarks"
+          data-pages-button
+          tooltip={`Your bookmarks, your browser's favourites and the pages you visit often, by site, with a search (${shortcutKey('pages')})`}
+          onClick={onPages}
         />
         <DoNotDisturbControl period={doNotDisturb.all} last={doNotDisturb.lastForAll} />
         <Button

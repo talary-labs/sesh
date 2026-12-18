@@ -1,4 +1,6 @@
 import { BrowserWindow, Menu, app, dialog, shell as electronShell, net, protocol } from 'electron'
+import { Pages } from './pages/pages'
+import { BrowserHistory } from './pages/browser-history'
 import { stat } from 'node:fs/promises'
 import { createRequire } from 'node:module'
 import { homedir } from 'node:os'
@@ -266,6 +268,17 @@ void app.whenReady().then(() => {
     browser: () => effectiveBrowser(settings.get().webBrowser, web.installedBrowsers()) ?? DEFAULT_BROWSER,
     web,
   })
+  const pages = new Pages({
+    userDataDir: userData,
+    report: notices.report,
+    bookmarks: (seshId) => (seshId === null ? bookmarks.withoutSesh() : bookmarks.forSesh(seshId)),
+    history: new BrowserHistory({ oldWorkDir: path.join(userData, 'tmp') }),
+    browser: () => effectiveBrowser(settings.get().webBrowser, web.installedBrowsers()) ?? DEFAULT_BROWSER,
+    showHistory: () => settings.get().pagesFromHistory,
+    web,
+    openOutside: (address) => void (fake ? fake.openOutside(address) : electronShell.openExternal(address)),
+  })
+  pages.on('changed', (pins) => broadcast('pages:pins-changed', pins))
   const bookmarkSuggestions = new BookmarkSuggestions({
     userDataDir: userData,
     report: notices.report,
@@ -275,6 +288,10 @@ void app.whenReady().then(() => {
   })
   const agentBookmarks = new AgentBookmarks({
     bookmarks,
+    history: {
+      allowed: () => settings.get().agentSeesHistory && settings.get().pagesFromHistory,
+      pages: () => pages.visited(),
+    },
     folderOf: (seshId) => seshes.folderOf(seshId),
     pages: agentPages,
     offer: (seshId, name, address) => bookmarkSuggestions.offerFromAgent(seshId, name, address),
@@ -568,6 +585,7 @@ void app.whenReady().then(() => {
     agentRequests,
     markdownFiles,
     bookmarks,
+    pages,
     bookmarkStore,
     bookmarkSuggestions,
     notifications: notificationHistory,

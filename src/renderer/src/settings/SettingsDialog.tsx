@@ -410,6 +410,26 @@ export function SettingsDialog({ settings, onSave, onClose, onManageBookmarks }:
             When you open three pages of the same kind in a day, such as three tickets, sesh offers to save them as one
             smart address. The agent never saves bookmarks.
           </CheckboxSetting>
+          <CheckboxSetting
+            label="Show pages from the browser's history"
+            checked={draft.pagesFromHistory}
+            onChange={(pagesFromHistory) => setDraft({ ...draft, pagesFromHistory })}
+          >
+            The Bookmarks panel also lists the pages you visit often in the browser sesh opens pages in. sesh reads that
+            browser&apos;s history on this computer only, never changes it and never sends it anywhere. Addresses that
+            look as if they hold a secret are not shown.
+          </CheckboxSetting>
+          <CheckboxSetting
+            label="Let the agent see the browser's history"
+            checked={draft.agentSeesHistory && draft.pagesFromHistory}
+            disabled={!draft.pagesFromHistory}
+            onChange={(agentSeesHistory) => setDraft({ ...draft, agentSeesHistory })}
+          >
+            When on, sesh gives the agent in a sesh the same visited pages when it asks, by name and address, to find a
+            page for you. What the agent reads goes to its provider like the rest of the conversation. When off, sesh
+            does not give the agent the history. This is not a lock: the agent runs as you on this computer, so sesh
+            cannot stop it from reading the browser&apos;s own files.
+          </CheckboxSetting>
           <div>
             <Button
               icon={Bookmark}

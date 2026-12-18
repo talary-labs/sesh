@@ -22,6 +22,10 @@ export interface Settings {
   webBrowser: BrowserId
   /** Whether sesh offers to save pages opened again and again in a day as a bookmark. */
   suggestBookmarks: boolean
+  /** Whether the Pages panel lists pages from the history of the browser sesh opens pages in. */
+  pagesFromHistory: boolean
+  /** Whether the agent in a sesh may list the pages of that history. */
+  agentSeesHistory: boolean
   /** Whether the Active section groups the open seshes by folder, rather than one flat list. */
   groupActiveByFolder: boolean
   /** Whether the Conversations panel groups its entries by folder, rather than one list newest first. */
@@ -86,6 +90,8 @@ export const DEFAULT_SETTINGS: Settings = {
   agentThisPage: 'ask',
   webBrowser: DEFAULT_BROWSER,
   suggestBookmarks: true,
+  pagesFromHistory: true,
+  agentSeesHistory: false,
   groupActiveByFolder: false,
   groupConversationsByFolder: true,
   notificationsThisSeshOnly: false,

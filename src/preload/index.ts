@@ -142,6 +142,12 @@ const api: SeshApi = {
     testOpenedOutside: () => invoke('agent-requests:test-opened-outside'),
     onChanged: (listener) => on('agent-requests:changed', listener),
   },
+  pages: {
+    list: (seshId) => invoke('pages:list', seshId),
+    pin: (pin, pinned) => invoke('pages:pin', pin, pinned),
+    open: (seshId, address) => invoke('pages:open', seshId, address),
+    onPinsChanged: (listener) => on('pages:pins-changed', listener),
+  },
   bookmarks: {
     list: () => invoke('bookmarks:list'),
     overview: () => invoke('bookmarks:overview'),

@@ -1,0 +1,175 @@
+/* The dialog fills the window and is see-through, so a click beside the box lands on it and closes the panel. */
+.panel {
+  width: 100vw;
+  max-width: none;
+  height: 100vh;
+  max-height: none;
+  margin: 0;
+  padding: 0;
+  border: none;
+  background: none;
+  color: var(--text);
+}
+
+.panel::backdrop {
+  background: rgb(0 0 0 / 25%);
+}
+
+.box {
+  position: absolute;
+  top: 44px;
+  right: 12px;
+  display: flex;
+  flex-direction: column;
+  width: min(640px, calc(100vw - 24px));
+  max-height: calc(100vh - 60px);
+  box-sizing: border-box;
+  padding: 12px;
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  background: var(--bg-raised);
+  box-shadow: 0 12px 40px rgb(0 0 0 / 50%);
+}
+
+.search {
+  width: 100%;
+  box-sizing: border-box;
+  padding: 6px 8px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  background: var(--bg);
+  color: var(--text);
+  font: inherit;
+}
+
+.search:focus {
+  outline: 2px solid var(--accent);
+  outline-offset: -1px;
+}
+
+.list {
+  min-height: 0;
+  margin: 8px 0 0;
+  padding: 0;
+  overflow-y: auto;
+  list-style: none;
+}
+
+.heading,
+.site {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  margin-top: 8px;
+  color: var(--text-muted);
+  font-size: 12px;
+  font-weight: 600;
+}
+
+.heading {
+  padding: 4px 8px;
+  text-transform: uppercase;
+}
+
+.site {
+  padding-left: 8px;
+  border-top: 1px solid var(--border);
+}
+
+.site[data-pinned='true'] .siteName {
+  color: var(--text);
+}
+
+.siteName {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  font-size: 13px;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.page {
+  display: flex;
+  align-items: center;
+  gap: 2px;
+  border-radius: var(--radius);
+}
+
+.page[data-selected='true'] {
+  background: var(--bg-hover);
+  outline: 1px solid var(--accent);
+  outline-offset: -1px;
+}
+
+/* The row's buttons show when it is pointed at or chosen, and when its pin is on, so the list stays calm. */
+.page > button:not(.open) {
+  opacity: 0;
+}
+
+.page:hover > button,
+.page[data-selected='true'] > button,
+.page > button:focus-visible,
+.page > button[aria-pressed='true'] {
+  opacity: 1;
+}
+
+.open {
+  display: flex;
+  flex: 1;
+  min-width: 0;
+  align-items: baseline;
+  gap: 8px;
+  padding: 5px 8px 5px 20px;
+  border: none;
+  background: none;
+  color: inherit;
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+
+.open svg {
+  flex-shrink: 0;
+  align-self: center;
+  color: var(--text-muted);
+}
+
+.open:hover {
+  background: var(--bg-hover);
+}
+
+.open[aria-disabled='true'] {
+  color: var(--text-muted);
+}
+
+.name {
+  flex-shrink: 0;
+  max-width: 70%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.address {
+  min-width: 0;
+  overflow: hidden;
+  color: var(--text-muted);
+  font-size: 12px;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.empty,
+.message,
+.foot {
+  margin: 8px 0 0;
+  color: var(--text-muted);
+}
+
+.foot {
+  padding-top: 8px;
+  border-top: 1px solid var(--border);
+  font-size: 12px;
+  line-height: 1.4;
+}

@@ -105,7 +105,7 @@ export function flattenRoots(roots: Record<string, unknown>, edgeNames: boolean)
 }
 
 /** The profile folder a new window opens in: `Local State`'s last used one, else `Default`. */
-function lastUsedProfile(dataDir: string): string {
+export function lastUsedProfile(dataDir: string): string {
   const state = readLocalState(dataDir)
   const lastUsed = state && isRecord(state.profile) ? state.profile.last_used : undefined
   return typeof lastUsed === 'string' && lastUsed && !/[\\/]|\.\./.test(lastUsed) ? lastUsed : 'Default'

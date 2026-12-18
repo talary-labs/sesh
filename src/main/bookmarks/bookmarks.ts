@@ -70,6 +70,18 @@ export class Bookmarks {
     }
   }
 
+  /** What can be opened with no sesh shown: the owner's bookmarks that apply everywhere, and the favourites. */
+  withoutSesh(): SeshBookmarks {
+    const everywhere = this.options.store
+      .list()
+      .filter((bookmark) => bookmark.folders.length === 0)
+      .map((bookmark) => this.ownItem(bookmark))
+    return {
+      sections: everywhere.length > 0 ? [{ kind: 'everywhere', title: 'Everywhere', items: everywhere }] : [],
+      favourites: this.favouritesSection(),
+    }
+  }
+
   /** The bookmarks that apply to a sesh in `seshFolder`, in the order the search box lists them. */
   applicable(seshFolder: string): ApplicableBookmark[] {
     return this.sectionsFor(seshFolder).flatMap((section) =>

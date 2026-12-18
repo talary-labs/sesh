@@ -16,8 +16,11 @@ export interface TerminalControllerOptions {
   onZoom: (step: 1 | -1) => void
 }
 
-/** How long the narrower width lasts, so the program sees two size changes rather than one it may skip. */
-const REDRAW_NUDGE_MS = 100
+/**
+ * How long the narrower width lasts. Well above the 33 ms at which Windows tells a program its size, as two changes
+ * that reach it closer together than that, as on a busy PC, look like none.
+ */
+const REDRAW_NUDGE_MS = 250
 
 // Windows Terminal's default "Campbell" colours.
 const THEME: ITheme = {

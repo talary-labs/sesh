@@ -104,6 +104,8 @@ test(
       })
       await sesh.page.keyboard.press(key)
       await expect.poll(() => pastes(sesh).at(-1)).toBe(dictated)
+      // The old clipboard is back before the next dictation, so it cannot land on top of that one.
+      await expect.poll(() => sesh.clipboardText()).toBe('the old clipboard')
     }
     expect(pastes(sesh)).toEqual(['dictated words', 'more dictated words'])
     expect(imagePastes(sesh)).toEqual([])

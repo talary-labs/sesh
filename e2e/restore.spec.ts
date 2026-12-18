@@ -12,14 +12,11 @@ import {
   type FakeBrowserFile,
   type SeshApp,
   type TestDirs,
-  LOOK_OFTEN,
+  START_MS,
 } from './harness'
 
 /** Restarting starts conversations and shells again, which takes a few seconds more than a plain test. */
 test.describe.configure({ timeout: 90_000 })
-
-/** The shell can take a few seconds to start, more with a user profile. */
-const SHELL_START_MS = 30_000
 
 function changeFakeEdge(dirs: TestDirs, change: (edge: FakeBrowserFile) => FakeBrowserFile): void {
   writeFileSync(dirs.fakeEdge, JSON.stringify(change(fakeBrowserFile(dirs))))
@@ -35,7 +32,7 @@ function webTitles(sesh: SeshApp, seshId: string) {
 
 async function waitForShell(sesh: SeshApp, tabId: string, folderName: string): Promise<void> {
   const prompt = process.platform === 'win32' ? `${folderName}>` : '$'
-  await expect.poll(() => sesh.screenText(tabId), { ...LOOK_OFTEN, timeout: SHELL_START_MS }).toContain(prompt)
+  await sesh.waitForScreen(tabId, prompt, START_MS)
 }
 
 async function setFloatingBounds(sesh: SeshApp, tabId: string, bounds: object): Promise<void> {
@@ -120,10 +117,9 @@ test('an ended conversation stays ended, and terminal tabs come back with the sh
   dirs,
 }) => {
   const a = await sesh.startSesh(folder(dirs, 'alpha'))
-  // Both shells start at once, as only their start is waited for.
+  // Both shells start at once, and the second sesh meanwhile, as only the shells' start is waited for.
   await sesh.newTerminal()
   await sesh.newTerminal()
-  await Promise.all([waitForShell(sesh, `${a}/t1`, 'alpha'), waitForShell(sesh, `${a}/t2`, 'alpha')])
   await sesh.tabFloatButton(`${a}/t2`).click()
   await sesh.floatingPage(`${a}/t2`)
   await sesh.page.bringToFront()
@@ -132,6 +128,7 @@ test('an ended conversation stays ended, and terminal tabs come back with the sh
   const b = await sesh.startSesh(folder(dirs, 'beta'))
   await sesh.enter('/exit')
   await expect(sesh.activeEntry(b)).toHaveAttribute('data-state', 'ended')
+  await Promise.all([waitForShell(sesh, `${a}/t1`, 'alpha'), waitForShell(sesh, `${a}/t2`, 'alpha')])
   await saved(dirs, (w) => {
     const [first, second] = w.seshes
     return first?.shownTab === 1 && first.terminals.length === 2 && second?.ended === true

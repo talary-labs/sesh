@@ -1,6 +1,6 @@
 import { existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
 import path from 'node:path'
-import { folder, launchSesh, test, expect } from './harness'
+import { agentNeverRan, folder, launchSesh, test, expect } from './harness'
 
 test('shows how to start a sesh when none is open, with no Node access in the page', async ({ sesh }) => {
   await expect(sesh.page.getByRole('heading', { name: 'Start a sesh' })).toBeVisible()
@@ -56,7 +56,10 @@ test('follows the conversation when it is cleared, keeping the old one', async (
   await expect(sesh.activeEntries()).toHaveCount(1)
 })
 
-test('names the Active entry after the conversation title once there is one', async ({ sesh, dirs }) => {
+test('names the Active entry after the conversation title once there is one', async ({ dirs }) => {
+  // The first conversation on this PC: sesh finds the agent's transcripts folder once the agent makes it.
+  agentNeverRan(dirs)
+  const sesh = await launchSesh(dirs)
   const seshId = await sesh.startSesh(folder(dirs, 'support'))
   await sesh.enter('/title Ticket 4821 refund')
   await expect(sesh.activeEntry(seshId)).toContainText('Ticket 4821 refund')

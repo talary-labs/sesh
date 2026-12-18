@@ -11,6 +11,7 @@ import { appendFileSync, existsSync, mkdirSync, mkdtempSync, readFileSync, rmSyn
 import { connect, type Socket } from 'node:net'
 import { tmpdir } from 'node:os'
 import path from 'node:path'
+import type { ShownToast } from '../src/shared/ipc'
 import type { Sesh } from '../src/shared/sesh'
 import type { Workspace } from '../src/main/restore/workspace'
 import { open as openHost } from '../src/main/host/host-connection'
@@ -140,7 +141,7 @@ export class SeshApp {
   async agentRuns(seshId: string, command: string): Promise<string> {
     await this.tabRow().getByRole('tab', { name: 'Claude' }).click()
     const before = (await this.screenText(seshId)).length
-    await this.enter(`/run ${command}`)
+    await this.command(`/run ${command}`)
     // A screen snapshot is cheap, so it is read every 100 ms rather than backing off to a second.
     await expect
       .poll(async () => (await this.screenText(seshId)).slice(before), { timeout: START_MS, intervals: [100] })
@@ -383,6 +384,12 @@ export class SeshApp {
     await this.page.keyboard.press('Enter')
   }
 
+  /** Gives the fake agent one of its own commands in one piece, as typing a long line key by key takes a second. */
+  private async command(line: string): Promise<void> {
+    await this.page.keyboard.insertText(line)
+    await this.page.keyboard.press('Enter')
+  }
+
   /** Right-clicks `target` and picks `item` from its menu, which then closes. */
   async pickFromMenu(target: Locator, item: string): Promise<void> {
     await target.click({ button: 'right' })
@@ -420,7 +427,7 @@ export class SeshApp {
   /** Runs the agent's hooks for an event from the shown sesh's conversation, as Claude Code does during a turn. */
   async hook(seshId: string, event: string, fields?: object): Promise<void> {
     const before = (await this.screenText(seshId)).length
-    await this.enter(`/hook ${event}${fields ? ` ${JSON.stringify(fields)}` : ''}`)
+    await this.command(`/hook ${event}${fields ? ` ${JSON.stringify(fields)}` : ''}`)
     // The agent's own line, not the echo of the typed command, which comes before the hooks have run.
     await expect
       .poll(async () => (await this.screenText(seshId)).slice(before), LOOK_OFTEN)
@@ -677,7 +684,17 @@ export function makeTestDirs(): TestDirs {
     browserData: path.join(root, 'browser-data'),
   }
   mkdirSync(dirs.work)
+  // As on a PC where the agent has run before, so sesh watches these folders from its start.
+  for (const kept of AGENT_FOLDERS) mkdirSync(path.join(dirs.claudeHome, kept), { recursive: true })
   return dirs
+}
+
+/** Where the agent keeps its transcripts and the names of its running conversations, in its home. */
+const AGENT_FOLDERS = ['projects', 'sessions']
+
+/** Leaves the agent's home as it is before the agent first runs, for a sesh app started after this. */
+export function agentNeverRan(dirs: TestDirs): void {
+  for (const kept of AGENT_FOLDERS) rmSync(path.join(dirs.claudeHome, kept), { recursive: true })
 }
 
 /** A folder under the test's work folder, created on the way. */
@@ -1017,7 +1034,7 @@ export async function launchSesh(
  * How often a wait on something cheap to read looks again. Playwright's default backs off to a second, which each
  * launch, sesh start and screen wait would often pay in full.
  */
-export const LOOK_OFTEN = { intervals: [100] }
+export const LOOK_OFTEN = { intervals: [50] }
 
 /** What sesh calls the system's file manager in its menus and tooltips on this system. */
 export const FILE_MANAGER = fileManagerName(process.platform)
@@ -1036,28 +1053,32 @@ const launched: SeshApp[] = []
 
 /** sesh's main window, the one with the session list. Restored floating windows can open before it. */
 async function mainPage(app: ElectronApplication): Promise<Page> {
-  await app.firstWindow()
-  let found: Page | undefined
-  await expect
-    .poll(
-      async () => {
-        for (const page of app.windows()) {
-          if (
-            !page.isClosed() &&
-            (await page
-              .locator('aside')
-              .count()
-              .catch(() => 0)) > 0
-          )
-            found = page
-        }
-        return found !== undefined
-      },
-      { ...LOOK_OFTEN, timeout: 30_000 },
-    )
-    .toBe(true)
-  if (!found) throw new Error('no main window')
-  return found
+  let stop = (): void => undefined
+  try {
+    return await new Promise<Page>((resolve, reject) => {
+      const timer = setTimeout(() => reject(new Error('no main window')), START_MS)
+      // Asked inside each window, so the list is seen as soon as it is drawn.
+      const look = (page: Page): void => {
+        const hasList = page.waitForFunction(() => document.querySelector('aside') !== null, undefined, {
+          polling: 20,
+          timeout: START_MS,
+        })
+        // A window that closes first, or never shows the list, is not the main one.
+        hasList.then(
+          () => resolve(page),
+          () => undefined,
+        )
+      }
+      stop = () => {
+        clearTimeout(timer)
+        app.off('window', look)
+      }
+      app.on('window', look)
+      for (const page of app.windows()) look(page)
+    })
+  } finally {
+    stop()
+  }
 }
 
 interface Fixtures {
@@ -1087,6 +1108,21 @@ export const test = base.extend<Fixtures>({
 })
 
 export { expect }
+
+/** The agent of a sesh ends its turn with `message`, as Claude Code's Stop hook reports it. */
+export function finishTurn(sesh: SeshApp, seshId: string, message: string): void {
+  const eventsFile = path.join(sesh.dirs.userData, 'seshes', seshId, 'conversation-events.jsonl')
+  const stop = { hook_event_name: 'Stop', last_assistant_message: message }
+  appendFileSync(
+    eventsFile,
+    JSON.stringify({ hook_event_name: 'UserPromptSubmit' }) + '\n' + JSON.stringify(stop) + '\n',
+  )
+}
+
+/** The desktop notifications sesh gave, as its test stand-in keeps them. */
+export function toasts(sesh: SeshApp): Promise<ShownToast[]> {
+  return sesh.page.evaluate(() => window.sesh.notifications.testShown())
+}
 
 /** The fake browser windows' first title words, front to back. */
 export function browserStacking(dirs: TestDirs): string[] {

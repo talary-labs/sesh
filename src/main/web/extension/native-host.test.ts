@@ -166,20 +166,24 @@ describe.skipIf(!csc)('the native host', { timeout: 30_000 }, () => {
     // Sent before sesh listens: the host keeps the hello until it reaches sesh, and drops the rest.
     host.stdin.write(frame({ type: 'hello', version: 1, browser: 'edge', instance: 'abcdef12' }))
     host.stdin.write(frame({ type: 'tabs', windows: [{ id: 9, focused: true, tabs: [], groups: [] }] }))
-    // The host must have read both frames before sesh listens: one it read later would reach sesh.
-    await new Promise((resolve) => setTimeout(resolve, 1000))
+    // The host must have read both frames before sesh listens: one it read later would reach sesh. A frame too long
+    // for the pipe to hold is written in full only once the host has read all that came before it.
+    const padding = frame({ type: 'padding', text: 'x'.repeat(1024 * 1024) })
+    await new Promise((resolve) => host.stdin.write(padding, resolve))
     const server = new TabsServer(pipe)
+    const reported: number[] = []
+    server.on('changed', () => reported.push(...server.windows().map(({ id }) => id)))
     await server.listen()
     try {
       await until(() => fromSesh.length === 2, 10_000)
       expect(fromSesh).toEqual([{ type: 'sync' }, { type: 'seshes', seshes: [] }])
-      // The early report was dropped: sesh has the hello only until the extension reports again.
-      await new Promise((resolve) => setTimeout(resolve, 300))
       expect(server.windows()).toEqual([])
       // Sent while the host waits to read from sesh, as every report after the first is.
       host.stdin.write(frame({ type: 'tabs', windows: [{ id: 1, focused: true, tabs: [], groups: [] }] }))
       await until(() => server.windows().length === 1)
       expect(server.windows()[0]).toMatchObject({ id: 1, key: 'abcdef12:1', browser: 'edge' })
+      // The early report was dropped: it would have reached sesh before this one.
+      expect(reported).toEqual([1])
       const exited = new Promise((resolve) => host.once('exit', resolve))
       host.stdin.end()
       await exited

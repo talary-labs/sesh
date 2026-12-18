@@ -392,10 +392,47 @@ The owner's requests while using sesh day to day, newest last. Each is discussed
     sesh restart" failed 2 times in about 170 runs on GitHub's Windows machine, early in a busy run, and never when
     looked for. On GitHub a failed test now runs once more and is reported as flaky.
 
-44. **Test debts** (2026-12-06, to do). `native-host.test.ts` waits a fixed second so the test host has read two frames
-    before sesh listens; a signal from the host would replace it. `sesh-terminals.spec.ts` "closes an idle terminal at
-    once" takes 11 to 12 s, over the 10 s limit, as it starts three shells in turn; `restore.spec.ts` "an ended
-    conversation stays ended" is at about 10 s.
+44. **Test debts** (2026-12-06, paid in `test-pack-optimisation`, 2026-12-18; tests and one timing, no OpenSpec change).
+    `native-host.test.ts` waited a fixed second so the test host had read two frames before sesh listened. It now
+    writes a frame too long for the pipe to hold, which is written in full only once the host has read what came
+    before it, and it sees that the early report was dropped from every report sesh got, not from a 300 ms wait.
+    `sesh-terminals.spec.ts` "closes an idle terminal at once" took 11 to 13 s and now takes 8 s: its three shells
+    start at once, and the idle one is closed last, when it is the only terminal left. `restore.spec.ts` "an ended
+    conversation stays ended" took 10 to 12 s and now takes 8 s: its shells start while the second sesh starts and
+    ends. The same pass looked at the whole pack. Two full runs in the sandbox took 181 s and 189 s, from 213 s, with
+    no test over 10 s:
+    - Most of a test's time is starting sesh, starting a sesh and starting shells. A sesh takes about a second to
+      start: half a second until the agent's process runs, then its two SessionStart hooks, each a Git Bash. Windows
+      PowerShell takes 2 to 4 s to show its prompt in the sandbox.
+    - The harness waited for the main window by asking each window for the list every 100 ms. It now waits inside the
+      window, which halved that wait.
+    - The tests' agent home had no `projects` and no `sessions` folder, so sesh found the first title or name only on
+      its next 5 s check. The harness now makes both first, as on a PC where the agent has run. Two tests still start
+      without them: "names the Active entry after the conversation title once there is one" and "a name the user
+      gives before the first message".
+    - The fake agent runs its two start hooks at once, as Claude Code runs the hooks of one event, and takes its own
+      long commands in one piece from the harness.
+    - "opens terminals in the sesh folder" types into the first terminal while its shell starts, so the second shell
+      starts meanwhile. "a request for a sesh that is not shown" waited 2 s in the agent's command; the command now
+      waits for a file the test writes once the other sesh is shown.
+    - Copied helpers went into `e2e/harness.ts`: `finishTurn` and `toasts`, a second copy of `agentRuns`, and the
+      shell start time.
+
+    - A redraw after a reconnect could be lost (fixed here, in sesh). `sesh-host.spec.ts` "a sesh keeps running while
+      sesh is closed" failed now and then, 4 times in 48 under load. After a reconnect sesh makes the agent draw again
+      with two resizes, 100 ms apart. On a busy PC they reached the agent between 26 and 145 ms apart, and Windows
+      tells a program its size about every 33 ms, so two changes closer than that looked like none and the agent did
+      not draw again. The gap is now 250 ms. Under the same load the test then passed 239 times in 240; what the one
+      failure said was not kept, and the test now shows the sizes the agent saw when it fails.
+
+    Left:
+    - `terminal-paste.spec.ts` "a dictation tool that sends Ctrl+V" failed once in a full run and not in 52 runs under
+      load, so its cause is not proven. Two ways it could fail are closed: the fake agent now joins a paste that
+      reaches it in pieces, and the test waits for the old clipboard to be back before the next dictation.
+    - `active-seshes.spec.ts` "closing sesh and stopping the seshes stops them" takes 7 to 9 s in some full runs,
+      from 4 s: see entry 55.
+    - With 6 tests at a time in place of 4, a full run took 166 s, but each test ran about a sixth slower and 4 went
+      over 10 s. Not done: the sandbox shares the PC's processor.
 
 46. **Version 1** (2026-12-06, done in `version-1`; a version number only, so no OpenSpec change). The owner finds sesh
     stable. Releases are now numbered `1.0.<commits on main>`; the first two numbers come from `package.json`.
@@ -481,6 +518,12 @@ The owner's requests while using sesh day to day, newest last. Each is discussed
 54. **The repo is public** (2026-12-18; no behaviour, so no OpenSpec change). Security and contribution pages, a pull
     request template, commits under a no-reply address, and the owner's working notes and review pictures kept out
     of the repo.
+55. **The old host stays for about 5 s after Stop them** (2026-12-18, to do; seen in the tests, cause not found). When
+    the owner closes sesh and chooses Stop them, the host says it has stopped, but its process sometimes stays for
+    about 5 s and holds its folder. Seen in `active-seshes.spec.ts` "closing sesh and stopping the seshes stops
+    them": the test's folders cannot be removed until that process ends, so the test takes 7 to 9 s in place of 4 s.
+    It happened in 1 run in 5 of that test alone, and in most full runs. A sesh started again in that time gets a new
+    host, so the owner sees nothing wrong.
 
 ## Ideas, not planned yet
 

@@ -29,9 +29,12 @@ test('a sesh keeps running while sesh is closed, and comes back with its output 
         .filter(({ type }) => type === 'resize')
         .slice(resizesBefore)
         .map(({ cols }) => cols as number)
+      // The sizes seen are what a failure shows.
       return sizes.length >= 2 && sizes.at(-1) === (sizes.at(-2) ?? 0) + 1
+        ? 'drawn again'
+        : `sizes: ${sizes.join(', ')}`
     })
-    .toBe(true)
+    .toBe('drawn again')
   const screen = await next.screenText(seshId)
   expect(screen).toContain('stream line 1\n')
   expect(screen).not.toContain('resumed')

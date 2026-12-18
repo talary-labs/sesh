@@ -1,4 +1,4 @@
-import { existsSync } from 'node:fs'
+import { existsSync, writeFileSync } from 'node:fs'
 import path from 'node:path'
 import { folder, launchSesh, test, expect, type SeshApp, START_MS } from './harness'
 
@@ -101,8 +101,11 @@ test('a request for a sesh that is not shown waits there, and goes when the sesh
   await sesh.page.evaluate(() => window.sesh.settings.update({ agentPages: 'ask' }))
   const a = await sesh.startSesh(folder(dirs, 'a'))
   const b = await sesh.startSesh(folder(dirs, 'b'))
-  await sesh.enter('/run sleep 2; sesh-open https://example.com/for-b')
+  // The agent asks once sesh a is shown: its command waits for a file written then.
+  await sesh.enter('/run until [ -e a-is-shown ]; do sleep 0.1; done; sesh-open https://example.com/for-b')
   await sesh.activeEntry(a).click()
+  await expect(sesh.activeEntry(a)).toHaveAttribute('aria-selected', 'true')
+  writeFileSync(path.join(folder(dirs, 'b'), 'a-is-shown'), '')
   await expect.poll(() => sesh.page.evaluate(() => window.sesh.agentRequests.list())).toHaveLength(1)
   await expect(sesh.agentRequestBar(a)).toHaveCount(0)
   await sesh.activeEntry(b).click()

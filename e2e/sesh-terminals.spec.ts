@@ -1,23 +1,29 @@
-import { folder, test, expect, type SeshApp, LOOK_OFTEN, terminalInput } from './harness'
+import { folder, test, expect, type SeshApp, LOOK_OFTEN, START_MS, terminalInput } from './harness'
 
 /** A command that keeps running for a while in a child process of the shell. */
 const LONG_COMMAND = process.platform === 'win32' ? 'ping -n 30 127.0.0.1' : 'sleep 30'
 
-/** The shell can take a few seconds to start, more with a user profile. */
-const SHELL_START_MS = 30_000
+/** What a shell in the named folder shows once it is ready: its prompt on Windows, the answer to `pwd` elsewhere. */
+function shellPrompt(folderName: string): string {
+  return process.platform === 'win32' ? `${folderName}>` : `/${folderName}`
+}
 
-/** Waits until a terminal's shell is ready in the named folder. */
+/** Waits until the shown terminal's shell is ready in the named folder. */
 async function waitForShell(sesh: SeshApp, tabId: string, folderName: string): Promise<void> {
   if (process.platform !== 'win32') await sesh.enter('pwd')
-  const prompt = process.platform === 'win32' ? `${folderName}>` : `/${folderName}`
-  await expect.poll(() => sesh.screenText(tabId), { ...LOOK_OFTEN, timeout: SHELL_START_MS }).toContain(prompt)
+  await sesh.waitForScreen(tabId, shellPrompt(folderName), START_MS)
+}
+
+/** The tab of the shown sesh's terminal with this number. */
+function terminalTab(sesh: SeshApp, number: number) {
+  return sesh.tabRow().getByRole('tab', { name: `Terminal ${number}` })
 }
 
 /** Opens a terminal from the tab bar's "+" menu and returns its tab id once its shell is ready. */
 async function openTerminal(sesh: SeshApp, seshId: string, number: number, folderName: string): Promise<string> {
   await sesh.newTerminal()
   const tabId = `${seshId}/t${number}`
-  await expect(sesh.tabRow().getByRole('tab', { name: `Terminal ${number}` })).toHaveAttribute('aria-selected', 'true')
+  await expect(terminalTab(sesh, number)).toHaveAttribute('aria-selected', 'true')
   await waitForShell(sesh, tabId, folderName)
   return tabId
 }
@@ -35,15 +41,20 @@ test('opens terminals in the sesh folder as tabs, each shown and taking the keyb
   await sesh.page.keyboard.press('Escape')
   await expect(menu).toHaveCount(0)
 
-  const first = await openTerminal(sesh, seshId, 1, 'support')
+  await sesh.newTerminal()
+  const first = `${seshId}/t1`
+  await expect(terminalTab(sesh, 1)).toHaveAttribute('aria-selected', 'true')
   await expect(sesh.tabRow().getByRole('tab')).toHaveText(['Claude', 'Terminal 1'])
   await expect(terminalInput(sesh.page, first)).toBeFocused()
+  // Typed while the shell starts, which runs it once it is ready, so the second shell can start meanwhile.
+  if (process.platform !== 'win32') await sesh.enter('pwd')
   await sesh.enter('echo first-terminal-here')
-  await sesh.waitForScreen(first, 'first-terminal-here')
 
   await sesh.page.keyboard.press('Control+Shift+Backquote')
   await expect(sesh.tabRow().getByRole('tab')).toHaveText(['Claude', 'Terminal 1', 'Terminal 2'])
-  await expect(sesh.tabRow().getByRole('tab', { name: 'Terminal 2' })).toHaveAttribute('aria-selected', 'true')
+  await expect(terminalTab(sesh, 2)).toHaveAttribute('aria-selected', 'true')
+  await sesh.waitForScreen(first, shellPrompt('support'), START_MS)
+  await sesh.waitForScreen(first, 'first-terminal-here')
   await waitForShell(sesh, `${seshId}/t2`, 'support')
   await expect(terminalInput(sesh.page, `${seshId}/t2`)).toBeFocused()
 })
@@ -86,25 +97,34 @@ test('closes an idle terminal at once, asks first while a command runs, and clos
   dirs,
 }) => {
   const seshId = await sesh.startSesh(folder(dirs, 'support'))
-  await openTerminal(sesh, seshId, 1, 'support')
+  // The three shells start at once. The idle one is closed last, when it is the only terminal left.
+  for (const number of [1, 2, 3]) {
+    await sesh.newTerminal()
+    await expect(terminalTab(sesh, number)).toHaveAttribute('aria-selected', 'true')
+  }
+  const [idle, exiting, busy] = [1, 2, 3].map((number) => `${seshId}/t${number}`) as [string, string, string]
+
+  await waitForShell(sesh, busy, 'support')
+  await sesh.enter(LONG_COMMAND)
+  await expect.poll(() => sesh.page.evaluate((id) => window.sesh.terminals.busy(id), busy), LOOK_OFTEN).toBe(true)
+  await closeTabButton(sesh, 'Terminal 3').click()
+  const question = sesh.page.getByRole('dialog', { name: 'Close Terminal 3?' })
+  await expect(question).toBeVisible()
+  await question.getByRole('button', { name: 'Close terminal' }).click()
+  await expect(sesh.tabRow().getByRole('tab')).toHaveText(['Claude', 'Terminal 1', 'Terminal 2'])
+
+  await terminalTab(sesh, 2).click()
+  await waitForShell(sesh, exiting, 'support')
+  await sesh.enter('exit')
+  await expect(sesh.tabRow().getByRole('tab')).toHaveText(['Claude', 'Terminal 1'])
+  await expect(sesh.tabPane(exiting)).toHaveCount(0)
+
+  await terminalTab(sesh, 1).click()
+  await waitForShell(sesh, idle, 'support')
   await closeTabButton(sesh, 'Terminal 1').click()
   await expect(sesh.tabRow().getByRole('tab')).toHaveText(['Claude'])
   await expect(sesh.page.getByRole('dialog')).toHaveCount(0)
   await expect(terminalInput(sesh.page, seshId)).toBeFocused()
-
-  const busy = await openTerminal(sesh, seshId, 2, 'support')
-  await sesh.enter(LONG_COMMAND)
-  await expect.poll(() => sesh.page.evaluate((id) => window.sesh.terminals.busy(id), busy), LOOK_OFTEN).toBe(true)
-  await closeTabButton(sesh, 'Terminal 2').click()
-  const question = sesh.page.getByRole('dialog', { name: 'Close Terminal 2?' })
-  await expect(question).toBeVisible()
-  await question.getByRole('button', { name: 'Close terminal' }).click()
-  await expect(sesh.tabRow().getByRole('tab')).toHaveText(['Claude'])
-
-  const exiting = await openTerminal(sesh, seshId, 3, 'support')
-  await sesh.enter('exit')
-  await expect(sesh.tabRow().getByRole('tab')).toHaveText(['Claude'])
-  await expect(sesh.tabPane(exiting)).toHaveCount(0)
 })
 
 test('floats a terminal on its own, and docks it back from its tab, its notice or its window', async ({
@@ -234,7 +254,7 @@ test.describe('choosing the shell', () => {
     await menu.getByRole('menuitem', { name: 'New terminal with Command Prompt' }).click()
     await expect(menu).toHaveCount(0)
     await expect(tabTooltip(sesh, 'Terminal 1')).toHaveAttribute('title', /Command Prompt/)
-    await sesh.waitForScreen(`${seshId}/t1`, 'support>', SHELL_START_MS)
+    await sesh.waitForScreen(`${seshId}/t1`, 'support>', START_MS)
 
     const settings = await sesh.page.evaluate(() => window.sesh.settings.get())
     expect(settings.defaultShell).toBe('')

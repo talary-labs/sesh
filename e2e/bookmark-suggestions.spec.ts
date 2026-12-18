@@ -1,4 +1,4 @@
-import { FAKE_AGENT, folder, launchSesh, test, expect, type SeshApp, START_MS } from './harness'
+import { FAKE_AGENT, folder, launchSesh, test, expect, type SeshApp } from './harness'
 
 const ticket = (n: number): string => `https://example.deskly.com/a/tickets/${n}`
 
@@ -43,13 +43,7 @@ test('three tickets in a day are offered as a smart address, saved only from the
 
 test('pages the agent opens count, and only the owner sees the offer', async ({ sesh, dirs }) => {
   const seshId = await sesh.startSesh(folder(dirs, 'support'))
-  for (const n of [11, 12, 13]) {
-    const before = (await sesh.screenText(seshId)).length
-    await sesh.enter(`/run sesh-open ${ticket(n)}`)
-    await expect
-      .poll(async () => (await sesh.screenText(seshId)).slice(before), { timeout: START_MS })
-      .toMatch(/exit \d+/)
-  }
+  for (const n of [11, 12, 13]) await sesh.agentRuns(seshId, `sesh-open ${ticket(n)}`)
   await expect(bar(sesh, seshId)).toBeVisible()
   expect(await sesh.page.evaluate(() => window.sesh.bookmarks.list())).toEqual([])
   const told = sesh.agentLog().filter(({ type, text }) => type === 'context' && text?.includes('smart address?'))
@@ -61,14 +55,7 @@ test('the agent suggests a bookmark, the owner saves it from the form or says no
   dirs,
 }) => {
   const seshId = await sesh.startSesh(folder(dirs, 'support'))
-  const agentRuns = async (command: string): Promise<string> => {
-    const before = (await sesh.screenText(seshId)).length
-    await sesh.enter(`/run ${command}`)
-    await expect
-      .poll(async () => (await sesh.screenText(seshId)).slice(before), { timeout: START_MS })
-      .toMatch(/exit \d+/)
-    return (await sesh.screenText(seshId)).slice(before)
-  }
+  const agentRuns = (command: string): Promise<string> => sesh.agentRuns(seshId, command)
   const review = 'https://stg.example.com/bookings/{bookingId}/review'
 
   expect(await agentRuns(`sesh-open --suggest-bookmark "Booking review" '${review}'`)).toContain(

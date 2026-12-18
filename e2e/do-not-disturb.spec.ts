@@ -1,31 +1,18 @@
-import { appendFileSync, writeFileSync } from 'node:fs'
+import { writeFileSync } from 'node:fs'
 import path from 'node:path'
-import type { ShownToast } from '../src/shared/ipc'
 import {
   FakeExtension,
   expect,
   fakeBrowserFile,
   fakeTray,
+  finishTurn,
   folder,
   hostToasts,
   launchSesh,
   test,
+  toasts,
   type SeshApp,
 } from './harness'
-
-/** The agent of a sesh ends its turn with `message`, as Claude Code's Stop hook reports it. */
-function finishTurn(sesh: SeshApp, seshId: string, message: string): void {
-  const eventsFile = path.join(sesh.dirs.userData, 'seshes', seshId, 'conversation-events.jsonl')
-  const stop = { hook_event_name: 'Stop', last_assistant_message: message }
-  appendFileSync(
-    eventsFile,
-    JSON.stringify({ hook_event_name: 'UserPromptSubmit' }) + '\n' + JSON.stringify(stop) + '\n',
-  )
-}
-
-function toasts(sesh: SeshApp): Promise<ShownToast[]> {
-  return sesh.page.evaluate(() => window.sesh.notifications.testShown())
-}
 
 /** What the notification history holds, newest first, as kind and preview. */
 async function history(sesh: SeshApp): Promise<[string, string][]> {

@@ -40,6 +40,8 @@ let resumedTranscript = resumedId ? findTranscript(resumedId) : undefined
 let line = ''
 /** The shell started by /background, while it runs. */
 let backgroundShell
+/** A paste that has not all arrived yet: the terminal can give one paste to the agent in several pieces. */
+let pasting
 
 function argValue(name) {
   const index = process.argv.indexOf(name)
@@ -103,9 +105,9 @@ function runSessionStartHooks(source) {
   runHooks('SessionStart', { source })
 }
 
-/** Runs the hooks for `event` from the --settings file, with the input Claude Code gives them plus `fields`. */
-function runHooks(event, fields) {
-  if (!settingsFile) return
+/** The commands of the hooks for `event` in the --settings file, and the input Claude Code gives them plus `fields`. */
+function hooksFor(event, fields) {
+  if (!settingsFile) return { commands: [], input: '' }
   const settings = JSON.parse(readFileSync(settingsFile, 'utf8'))
   const input = JSON.stringify({
     session_id: conversationId,
@@ -114,12 +116,44 @@ function runHooks(event, fields) {
     hook_event_name: event,
     ...fields,
   })
-  for (const group of settings.hooks?.[event] ?? []) {
-    for (const hook of group.hooks ?? []) {
-      const output = runHook(hook.command, input)
-      if (output.trim()) log({ type: 'context', text: output })
-    }
-  }
+  const commands = (settings.hooks?.[event] ?? []).flatMap((group) => (group.hooks ?? []).map((hook) => hook.command))
+  return { commands, input }
+}
+
+function logContext(output) {
+  if (output.trim()) log({ type: 'context', text: output })
+}
+
+/** Runs the hooks for `event`, one after the other. */
+function runHooks(event, fields) {
+  const { commands, input } = hooksFor(event, fields)
+  for (const command of commands) logContext(runHook(command, input))
+}
+
+/** Runs the SessionStart hooks of the agent's start all at once, as Claude Code runs the hooks of one event. */
+async function runStartHooks(source) {
+  const { commands, input } = hooksFor('SessionStart', { source })
+  const outputs = await Promise.all(commands.map((command) => startHook(command, input)))
+  outputs.forEach(logContext)
+}
+
+/** A hook's output, once it has ended, without holding up the hooks beside it. */
+function startHook(command, input) {
+  return new Promise((resolve, reject) => {
+    const run = spawn(hookShell(), ['-c', command])
+    let output = ''
+    let errors = ''
+    run.stdout.setEncoding('utf8').on('data', (text) => (output += text))
+    run.stderr.setEncoding('utf8').on('data', (text) => (errors += text))
+    // A hook that ends before reading its input is fine.
+    run.stdin.on('error', () => undefined)
+    run.stdin.end(input)
+    run.on('error', reject)
+    run.on('close', (status, signal) => {
+      if (status === 0) resolve(output)
+      else reject(new Error(`hook failed with ${status ?? signal}: ${errors}`))
+    })
+  })
 }
 
 /**
@@ -268,10 +302,21 @@ function onInput(data) {
     print('[image paste]')
     return
   }
-  if (data.startsWith(PASTE_START)) {
-    const text = data.slice(PASTE_START.length, data.indexOf(PASTE_END))
+  if (pasting !== undefined) {
+    data = pasting + data
+    pasting = undefined
+  }
+  if (data.length > 1 && (data.startsWith(PASTE_START) || PASTE_START.startsWith(data))) {
+    const end = data.indexOf(PASTE_END)
+    if (end === -1) {
+      pasting = data
+      return
+    }
+    const text = data.slice(PASTE_START.length, end)
     log({ type: 'paste', text })
     print(`[pasted ${text.split(/\r\n|\r|\n/).length} lines]`)
+    const rest = data.slice(end + PASTE_END.length)
+    if (rest) onInput(rest)
     return
   }
   for (const char of data) {
@@ -302,13 +347,14 @@ function onInput(data) {
 process.stdout.on('resize', () => log({ type: 'resize', cols: process.stdout.columns, rows: process.stdout.rows }))
 process.stdin.setRawMode(true)
 process.stdin.setEncoding('utf8')
-process.stdin.on('data', onInput)
 
 if (resumedId && !resumedTranscript) {
   print(`No conversation found with session ID: ${resumedId}\n`)
   process.exit(1)
 }
-runSessionStartHooks(resumedId ? 'resume' : 'startup')
+await runStartHooks(resumedId ? 'resume' : 'startup')
+// Read from here on, so what is typed while the hooks run waits for them.
+process.stdin.on('data', onInput)
 // Like Claude Code, ask the terminal for bracketed paste, so a pasted block arrives marked as one paste.
 process.stdout.write('\x1b[?2004h')
 print(`Fake Claude Code\nconversation ${conversationId}\ncwd ${process.cwd()}\n`)

@@ -1,4 +1,4 @@
-import { folder, hostInfo, hostTerminals, launchSesh, literal, test, expect } from './harness'
+import { agentNeverRan, folder, hostInfo, hostTerminals, launchSesh, literal, test, expect } from './harness'
 
 test('lists the open seshes newest activity first, with no tabs along the top', async ({ sesh, dirs }) => {
   await expect(sesh.activeSection()).toContainText('No open seshes. Start one with New sesh')
@@ -129,9 +129,11 @@ test('the header follows the shown sesh and closes it', async ({ sesh, dirs }) =
 })
 
 test('a name the user gives before the first message shows at once and stays after a close and a restart', async ({
-  sesh: first,
   dirs,
 }) => {
+  // The first conversation on this PC: sesh finds the agent's folder of names once the agent makes it.
+  agentNeverRan(dirs)
+  const first = await launchSesh(dirs)
   const seshId = await first.startSesh(folder(dirs, 'dev'))
   await first.enter('/rename Release notes')
   await expect(first.activeEntry(seshId)).toContainText('Release notes')

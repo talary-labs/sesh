@@ -446,17 +446,19 @@ The owner's requests while using sesh day to day, newest last. Each is discussed
     with room to spare). sesh counts that as work for keep-awake until the time is up or the agent says it is over, no
     longer than a setting allows (2 hours unless changed), and shows it with the sesh's background work.
 
-49. **Background code in Claude Code's Code Mode may not count as background work** (2026-12-08, to do; read from the
-    code and a short test, not seen to fail). In Code Mode the agent writes code that makes many tool calls in one
-    step; the code runs under a tool named `REPL`. A test in a sesh showed that sesh gets every tool call under its
-    usual name, helpers with their start and end, and background commands. Code left running when a turn ends is in
-    the turn's list of background tasks as a `shell` with a description and no `command`. sesh counts shells no higher
-    than the shell programs still running under the conversation, and this code runs inside the agent, so it can
-    count as none: the background work icon would not show it, and keep-awake could let the PC sleep. A fix: count a
-    listed `shell` that has no `command` as other work, shown with its description. Waiting because Code Mode is
-    experimental, the list's format may change, and the test could not keep code running long after a turn ended.
-    Related: tool calls the code makes after the turn ended show the sesh as working until the next turn ends, which
-    was right in the test, as the agent took a new turn when the code finished.
+49. **Background code in Claude Code's Code Mode did not count as background work** (2026-12-08, done in
+    `background-code-counts` on 2026-12-18; decided from the code, not run against Claude Code). In Code Mode the
+    agent writes code that makes many tool calls in one step; the code runs under a tool named `REPL`. A test in a
+    sesh showed that sesh gets every tool call under its usual name, helpers with their start and end, and background
+    commands. Code left running when a turn ends is in the turn's list of background tasks as a `shell` with a
+    description and no `command`. sesh counted shells no higher than the shell programs still running under the
+    conversation, and this code runs inside the agent, so it counted as none: the background icon did not show it,
+    and keep-awake could let the PC sleep. Now a listed `shell` that has no `command` counts as another background
+    task, shown with its description, until a finished turn no longer lists it. Left open: Code Mode is experimental
+    and the list's format may change; if a background command were ever listed with no `command`, it would stay
+    counted until the next finished turn. Related: tool calls the code makes after the turn ended show the sesh as
+    working until the next turn ends, which was right in the test, as the agent took a new turn when the code
+    finished.
 
 50. **Do not disturb** (2026-12-18, done in `do-not-disturb`). The owner shares their screen in meetings, and an
     agent's reply showed a desktop notification or a page came to the front. Wanted: one click for all seshes with a

@@ -16,7 +16,7 @@ const listed = [
   { id: 'a1', type: 'subagent', status: 'running', description: 'Review the diff' },
   { id: 'a2', type: 'subagent', status: 'pending', description: 'Search the code' },
   { id: 'a3', type: 'subagent', status: 'completed', description: 'Done already' },
-  { id: 'b1', type: 'shell', status: 'running', description: 'npm test' },
+  { id: 'b1', type: 'shell', status: 'running', description: 'npm test', command: 'npm test' },
   { id: 'w1', type: 'workflow', status: 'running', description: 'Release' },
   { id: 'd1', type: 'dream', status: 'running', description: 'Housekeeping' },
   { id: 'c1', type: 'constructor', status: 'running', description: 'Not a kind' },
@@ -182,9 +182,24 @@ describe('background work', () => {
   })
 
   it('counts no more commands than shells still run', () => {
-    const state = after(stop([...listed, { id: 'b2', type: 'shell', status: 'running', description: 'sleep' }]))
+    const shell = { id: 'b2', type: 'shell', status: 'running', description: 'sleep', command: 'sleep 600' }
+    const state = after(stop([...listed, shell]))
     expect(backgroundWork(state, 1).commands).toBe(1)
     expect(backgroundWork(state, 5).commands).toBe(2)
     expect(backgroundWork(state).commands).toBe(2)
+  })
+
+  it('counts code the agent left running, a shell with no command, whatever shells run, and lists it', () => {
+    const code = { id: 'r1', type: 'shell', status: 'running', description: 'Poll the build' }
+    const blank = { id: 'r2', type: 'shell', status: 'running', description: 'Watch the queue', command: '' }
+    const shell = { id: 'b1', type: 'shell', status: 'running', description: 'npm test', command: 'npm test' }
+    const state = after(stop([code, blank, shell]))
+    expect(backgroundWork(state, 0)).toMatchObject({ agents: 0, commands: 0, other: 2 })
+    expect(backgroundWork(state, 1)).toMatchObject({ commands: 1, other: 2 })
+    expect(backgroundWork(state).items.map(({ id, kind, description }) => ({ id, kind, description }))).toEqual([
+      { id: 'r1', kind: 'other', description: 'Poll the build' },
+      { id: 'r2', kind: 'other', description: 'Watch the queue' },
+    ])
+    expect(stillInBackground(false, event(stop([code])))).toBe(true)
   })
 })

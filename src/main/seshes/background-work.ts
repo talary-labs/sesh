@@ -3,7 +3,7 @@ import { helperOf, type AgentEvent } from './agent-activity'
 
 /** One task the agent last listed as running in the background. */
 export interface BackgroundTask extends BackgroundItem {
-  /** Commands are counted, and capped by the shells still running; the rest are listed. */
+  /** Commands, which run in a shell, are counted, and capped by the shells still running; the rest are listed. */
   counted: 'agent' | 'command' | 'other'
 }
 
@@ -121,8 +121,11 @@ function tasksIn(list: unknown[], state: BackgroundTasks, now: number): Backgrou
   const tasks: BackgroundTask[] = []
   for (const entry of list) {
     if (typeof entry !== 'object' || entry === null) continue
-    const { id, type, status, description } = entry as Record<string, unknown>
-    const counted = typeof type === 'string' ? KINDS.get(type) : undefined
+    const { id, type, status, description, command } = entry as Record<string, unknown>
+    const kind = typeof type === 'string' ? KINDS.get(type) : undefined
+    // Code the agent left running is listed as a shell with no command. It runs inside the agent, so no shell is
+    // found for it, and it is listed with the other tasks.
+    const counted = kind === 'command' && (typeof command !== 'string' || command === '') ? 'other' : kind
     const running = status === undefined || (typeof status === 'string' && RUNNING.has(status))
     if (!counted || typeof id !== 'string' || !running || tasks.some((task) => task.id === id)) continue
     const text = typeof description === 'string' ? description : ''

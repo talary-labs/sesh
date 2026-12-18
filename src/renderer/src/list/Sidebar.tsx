@@ -1,4 +1,5 @@
 import { PanelLeftClose, PanelLeftOpen } from 'lucide-react'
+import { seshNames } from '../../../shared/sesh-names'
 import { useCallback, useMemo, useState } from 'react'
 import { useShallow } from 'zustand/react/shallow'
 import { folderName } from '../../../shared/folders'
@@ -21,6 +22,8 @@ import { shortcutKey } from '../shortcuts'
 import { Button } from '../components/Button'
 import {
   activeGroups,
+  activeSplits,
+  outsideSplits,
   entryCount,
   byRecent,
   entryLabel,
@@ -72,6 +75,7 @@ const onTogglePinned = (key: string): void => toggleGroup(pinnedGroupKey(key))
 export function Sidebar() {
   const {
     seshes,
+    splits,
     heldActiveOrder,
     floatingTabIds,
     listEntries,
@@ -85,6 +89,7 @@ export function Sidebar() {
   } = useAppStore(
     useShallow((state) => ({
       seshes: state.seshes,
+      splits: state.splits,
       heldActiveOrder: state.heldActiveOrder,
       floatingTabIds: state.floatingTabIds,
       listEntries: state.listEntries,
@@ -119,10 +124,14 @@ export function Sidebar() {
   )
   const visibleSeshes = useMemo(() => filterOpenSeshes(seshes, listEntries, filter), [seshes, listEntries, filter])
   const recent = useMemo(
-    () => byRecent(visibleSeshes, listEntries, heldActiveOrder),
-    [visibleSeshes, listEntries, heldActiveOrder],
+    () => byRecent(visibleSeshes, listEntries, heldActiveOrder, grouped, splits),
+    [visibleSeshes, listEntries, heldActiveOrder, grouped, splits],
   )
-  const active = useMemo(() => (grouped ? activeGroups(recent, listEntries) : null), [grouped, recent, listEntries])
+  const splitGroups = useMemo(() => activeSplits(recent, splits), [recent, splits])
+  const active = useMemo(
+    () => (grouped ? activeGroups(outsideSplits(recent, splits), listEntries) : null),
+    [grouped, recent, splits, listEntries],
+  )
   const [menu, setMenu] = useState<{ target: MenuTarget; anchor: MenuAnchor } | null>(null)
   const onMenu = useCallback((target: MenuTarget, anchor: MenuAnchor) => setMenu({ target, anchor }), [])
   const closeMenu = useCallback(() => setMenu(null), [])
@@ -249,6 +258,7 @@ export function Sidebar() {
           floatingTabIds={floatingTabIds}
           listHidden={hidden}
           groups={active}
+          splits={splitGroups}
           collapsed={searching ? NOTHING_COLLAPSED : collapsed}
           onToggleGroup={toggleGroup}
           onNewSesh={onNewSeshIn}
@@ -328,7 +338,14 @@ export function Sidebar() {
         <ListMenu
           anchor={menu.anchor}
           label={menuLabel(menu.target)}
-          items={menuItems(menu.target, listLayout, pins, fileManagerName(window.sesh.platform))}
+          items={menuItems(menu.target, listLayout, pins, fileManagerName(window.sesh.platform), {
+            splits,
+            shownSeshId,
+            name: (seshId) => {
+              const sesh = open.get(seshId)?.sesh
+              return sesh ? seshNames(sesh).name : 'a closed sesh'
+            },
+          })}
           onClose={closeMenu}
         />
       )}

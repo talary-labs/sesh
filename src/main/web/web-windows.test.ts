@@ -348,6 +348,14 @@ describe('WebWindows in other browsers', () => {
 })
 
 describe('WebWindows switching', () => {
+  /** The windows stepped back and raised, in order, without the calls that only look. */
+  const moves = (fixture: Setup): [string, bigint][] =>
+    fixture.control.calls.flatMap(([kind, handle]) =>
+      (kind === 'stepBack' || kind === 'raise') && typeof handle === 'bigint'
+        ? [[kind, handle] as [string, bigint]]
+        : [],
+    )
+
   async function twoSeshes() {
     const fixture = setup()
     fixture.web.update([openSesh('a'), openSesh('b')])
@@ -381,6 +389,59 @@ describe('WebWindows switching', () => {
     fixture.control.calls.length = 0
     fixture.web.switchTo('b')
     expect(fixture.control.calls.filter(([kind]) => kind === 'stepBack' || kind === 'raise')).toEqual([])
+  })
+
+  it('keeps the windows of the seshes shown with it in a split in view', async () => {
+    const fixture = await twoSeshes()
+    fixture.web.update([openSesh('a'), openSesh('b'), openSesh('c')])
+    await opened(fixture, 'c', 'example.com')
+    fixture.web.switchTo('c')
+    fixture.control.calls.length = 0
+    fixture.web.switchTo('b', undefined, ['a'])
+    expect(moves(fixture)).toEqual([
+      ['stepBack', handleOf(fixture, 'example.com')],
+      ['raise', handleOf(fixture, 'notion.so')],
+      ['raise', handleOf(fixture, 'miro.com')],
+      ['raise', handleOf(fixture, 'deskly.com')],
+    ])
+  })
+
+  it('brings the other pane’s windows forward and steps none back when the keyboard moves in a split', async () => {
+    const fixture = await twoSeshes()
+    fixture.web.switchTo('b', undefined, ['a'])
+    fixture.control.calls.length = 0
+    fixture.web.switchTo('a', undefined, ['b'])
+    expect(moves(fixture).map(([kind]) => kind)).toEqual(['raise', 'raise'])
+    expect(new Set(moves(fixture).map(([, handle]) => handle))).toEqual(
+      new Set([handleOf(fixture, 'notion.so'), handleOf(fixture, 'miro.com')]),
+    )
+  })
+
+  it('steps a sesh back when it leaves the shown split, and brings one forward when it joins', async () => {
+    const fixture = await twoSeshes()
+    fixture.web.switchTo('b', undefined, ['a'])
+    fixture.control.calls.length = 0
+    fixture.web.switchTo('b')
+    expect(moves(fixture)).toEqual([
+      ['stepBack', handleOf(fixture, 'notion.so')],
+      ['stepBack', handleOf(fixture, 'miro.com')],
+    ])
+    fixture.control.calls.length = 0
+    fixture.web.switchTo('b', undefined, ['a'])
+    expect(moves(fixture)).toEqual([
+      ['raise', handleOf(fixture, 'notion.so')],
+      ['raise', handleOf(fixture, 'miro.com')],
+      ['raise', handleOf(fixture, 'deskly.com')],
+    ])
+  })
+
+  it('leaves the windows of a sesh that left the shown split where they are with the setting off', async () => {
+    const fixture = await twoSeshes()
+    fixture.settings.stepBack = false
+    fixture.web.switchTo('b', undefined, ['a'])
+    fixture.control.calls.length = 0
+    fixture.web.switchTo('b')
+    expect(moves(fixture)).toEqual([])
   })
 
   it('leaves the other seshes’ windows where they are with the setting off', async () => {

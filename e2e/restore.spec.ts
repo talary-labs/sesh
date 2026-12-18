@@ -296,3 +296,28 @@ test('a floating window saved off every screen comes back fully on one', async (
     })
     .toBe(true)
 })
+
+test('a split comes back with its seshes, layout, sizes and the pane with the keyboard', async ({ sesh, dirs }) => {
+  const a = await sesh.startSesh(folder(dirs, 'alpha'))
+  const b = await sesh.startSesh(folder(dirs, 'beta'))
+  const c = await sesh.startSesh(folder(dirs, 'gamma'))
+  await sesh.page.evaluate(([id, to]) => window.sesh.splits.join(id, to, 'after'), [b, a] as const)
+  await sesh.page.evaluate(([id, to]) => window.sesh.splits.join(id, to, 'bottom'), [c, b] as const)
+  const split = (await sesh.page.evaluate(() => window.sesh.splits.list()))[0]
+  await sesh.page.evaluate((id) => window.sesh.splits.setShares(id, [0.7, 0.3], [[0.25, 0.75], [1]]), split?.id ?? '')
+  await sesh.activeEntry(b).click()
+  await saved(dirs, (w) => w.shownSeshId === b && w.splits?.[0]?.rowShares[0] === 0.7)
+
+  const next = await sesh.restart('reboot')
+  const pane = (seshId: string) => next.page.locator(`section[data-pane][data-sesh-id="${seshId}"]`)
+  await expect(next.page.locator('[data-split-layout]')).toHaveAttribute('data-split-layout', 'tiled')
+  await expect(next.page.locator('[data-split-layout]')).toHaveAttribute('data-split-panes', '3')
+  await expect(pane(b)).toHaveAttribute('data-pane', 'keyboard')
+  await expect(next.activeSection().locator('[data-split-group]').getByRole('tab')).toHaveCount(3)
+  const boxOf = async (seshId: string) => (await pane(seshId).boundingBox()) ?? { x: 0, y: 0, width: 0, height: 0 }
+  const [left, right, bottom] = [await boxOf(a), await boxOf(b), await boxOf(c)]
+  expect(right.width / left.width).toBeCloseTo(3, 0)
+  expect(left.height / bottom.height).toBeCloseTo(7 / 3, 0)
+  expect(bottom.y).toBeGreaterThan(left.y)
+  expect(Math.abs(bottom.width - (left.width + right.width))).toBeLessThan(3)
+})

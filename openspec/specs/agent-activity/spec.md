@@ -86,6 +86,24 @@ icon until the agent works again.
 - **WHEN** its agent finishes the turn
 - **THEN** the sesh shows no activity icon
 
+#### Scenario: A turn finishes in another pane
+
+- **GIVEN** sesh's window is the active window and shows a split of A and B, and A has the keyboard
+- **WHEN** B's agent finishes its turn
+- **THEN** B shows no activity icon
+
+#### Scenario: Joining the shown split clears Done
+
+- **GIVEN** sesh A is shown, and sesh B shows the done icon
+- **WHEN** the user makes a split of A and B
+- **THEN** B shows no activity icon
+
+#### Scenario: A turn finishes in a pane hidden by a maximised one
+
+- **GIVEN** sesh's window is the active window and shows a split of A and B with A maximised
+- **WHEN** B's agent finishes its turn
+- **THEN** B shows the done icon, until the user shows B or shows all panes again
+
 ### Requirement: An interrupted turn stops showing Working
 
 When the user interrupts the agent of an open sesh while it works or asks a question, sesh SHALL stop showing the

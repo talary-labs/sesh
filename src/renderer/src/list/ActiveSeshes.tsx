@@ -1,4 +1,6 @@
 import {
+  Columns2,
+  Maximize2,
   ChevronsDownUp,
   ChevronsUpDown,
   PictureInPicture2,
@@ -6,11 +8,23 @@ import {
   SquareArrowOutUpRight,
   X,
 } from 'lucide-react'
-import { useEffect, type CSSProperties, type KeyboardEvent } from 'react'
+import { useEffect, useState, type CSSProperties, type DragEvent, type KeyboardEvent } from 'react'
 import { hasConversationScreen, shownActivity, type OpenSesh } from '../../../shared/sesh'
 import { seshColour } from '../../../shared/sesh-colours'
 import { requestClose, showSesh, toggleActiveGrouping, toggleFloating, toggleList } from '../actions'
-import { activeGroupKey, type ActiveGroup } from './list-view'
+import { activeGroupKey, type ActiveGroup, type ActiveSplit } from './list-view'
+import { SPLIT_FULL_TEXT } from '../../../shared/splits'
+import { seshNames } from '../../../shared/sesh-names'
+import { activeDrop, type ActiveDrop, type ActivePlace } from '../split/drop-zones'
+import {
+  PANE_DRAG_TYPE,
+  SESH_DRAG_TYPE,
+  addToSplit,
+  joinSplit,
+  endSeshDrag,
+  leaveSplit,
+  startSeshDrag,
+} from '../split/split-actions'
 import { activityText } from '../../../shared/activity-text'
 import { statusText } from '../sesh/sesh-labels'
 import { shortcutKey } from '../shortcuts'
@@ -27,7 +41,8 @@ import { NoMatchLine, type NoMatch } from './ListEmpty'
 import { isMenuKey, menuAnchor, type OnMenu } from './ListMenu'
 import { wrapIndex } from '../key-input'
 
-const MENU_TEXT = 'Right-click for more: pin or unpin its conversation, or open its folder in the file manager'
+const MENU_TEXT =
+  'Drag onto the shown sesh, or onto another sesh here, to show them together as a split. Right-click for more: split, pin or unpin its conversation, or open its folder in the file manager'
 
 interface ActiveSeshesProps {
   /** Newest activity first, held still while the pointer or the keyboard is on them. */
@@ -37,8 +52,10 @@ interface ActiveSeshesProps {
   floatingTabIds: string[]
   /** Whether the rest of the session list is hidden. */
   listHidden: boolean
-  /** Set when the open seshes are grouped by folder. */
+  /** Set when the open seshes are grouped by folder: the folders of the seshes in no split. */
   groups: ActiveGroup[] | null
+  /** The splits among the open seshes, each drawn as one group. */
+  splits: ActiveSplit[]
   /** Collapse keys of the collapsed groups. */
   collapsed: ReadonlySet<string>
   onToggleGroup: (key: string) => void
@@ -64,9 +81,95 @@ export function ActiveSeshes(props: ActiveSeshesProps) {
     if (empty) release()
     return release
   }, [empty])
+  const { splits } = props
+  const drag = useAppStore((state) => state.seshDrag)
+  const allSplits = useAppStore((state) => state.splits)
+  /** The split's group, or the place outside every group, that the dragged sesh is over. */
+  const [overPlace, setOverPlace] = useState<string | null>(null)
+  const over = drag ? overPlace : null
   const drawn = groups
-    ? groups.flatMap((group) => (props.collapsed.has(activeGroupKey(group.key)) ? [] : group.seshes))
+    ? [
+        ...splits.flatMap((split) => split.seshes),
+        ...groups.flatMap((group) => (props.collapsed.has(activeGroupKey(group.key)) ? [] : group.seshes)),
+      ]
     : seshes
+  const dropFor = (place: ActivePlace): ActiveDrop => (drag ? activeDrop(allSplits, drag.seshId, place) : 'none')
+  /** Marks what the drag is over when a drop there does something, or would if the split had room. */
+  const onDragOver = (event: DragEvent<HTMLElement>, place: ActivePlace): void => {
+    if (!carriesSesh(event)) return
+    // A group and a row answer for themselves, so the list around them never offers to take the sesh out there.
+    if (place !== null) event.stopPropagation()
+    const drop = dropFor(place)
+    if (drop === 'none') {
+      setOverPlace(null)
+      return
+    }
+    event.preventDefault()
+    event.dataTransfer.dropEffect = drop === 'full' ? 'none' : 'move'
+    setOverPlace(placeKey(place))
+  }
+  const onDragLeave = (event: DragEvent<HTMLElement>): void => {
+    if (!event.currentTarget.contains(event.relatedTarget as Node | null)) setOverPlace(null)
+  }
+  const onDrop = (event: DragEvent<HTMLElement>, place: ActivePlace): void => {
+    if (!drag || !carriesSesh(event)) return
+    event.preventDefault()
+    event.stopPropagation()
+    const drop = dropFor(place)
+    setOverPlace(null)
+    useAppStore.getState().setSeshDrag(null)
+    const group = place && 'split' in place ? allSplits.find((split) => split.id === place.split) : undefined
+    if (drop === 'join' && group) addToSplit(drag.seshId, group)
+    else if (drop === 'split' && place && 'sesh' in place) void joinSplit(drag.seshId, place.sesh, 'after')
+    else if (drop === 'leave') leaveSplit(drag.seshId)
+  }
+  const blockOf = new Map(splits.flatMap((block) => block.seshes.map((open) => [open.sesh.id, block] as const)))
+  const names = new Map(seshes.map(({ sesh }) => [sesh.id, seshNames(sesh).name]))
+  const shownSplitId = shownSeshId === null ? undefined : blockOf.get(shownSeshId)?.split.id
+  /** What an entry says of its split: the other seshes, and whether it is the pane that fills the split. */
+  const splitMark = (seshId: string): SplitMark | undefined => {
+    const split = blockOf.get(seshId)?.split
+    if (!split) return undefined
+    const others = split.seshIds.filter((id) => id !== seshId).map((id) => names.get(id) ?? 'a sesh not listed')
+    return { others, maximised: split.maximised === seshId, hidden: split.maximised !== undefined }
+  }
+  const splitGroup = (block: ActiveSplit) => {
+    const { split } = block
+    const drop = over === split.id ? dropFor({ split: split.id }) : 'none'
+    const members = split.seshIds.map((id) => names.get(id)).filter(Boolean)
+    return (
+      <div
+        key={split.id}
+        role="group"
+        aria-label={`Split of ${members.join(', ')}`}
+        className={styles.split}
+        data-split-group={split.id}
+        data-shown={split.id === shownSplitId}
+        data-drop={drop}
+        onDragOver={(event) => onDragOver(event, { split: split.id })}
+        onDragLeave={onDragLeave}
+        onDrop={(event) => onDrop(event, { split: split.id })}
+      >
+        {/* Only while a sesh is dragged over the group, so the rows keep their place otherwise. */}
+        {drop !== 'none' && (
+          <p className={styles.splitDrop}>{drop === 'full' ? SPLIT_FULL_TEXT : 'Add to this split'}</p>
+        )}
+        {block.seshes.map(entry)}
+      </div>
+    )
+  }
+  /** The flat list: each split as one group where its first sesh comes, the other seshes on their own. */
+  const flat = (): React.ReactNode[] => {
+    const placed = new Set<ActiveSplit>()
+    return seshes.flatMap((open) => {
+      const block = blockOf.get(open.sesh.id)
+      if (!block) return [entry(open)]
+      if (placed.has(block)) return []
+      placed.add(block)
+      return [splitGroup(block)]
+    })
+  }
+  const canLeave = dropFor(null) === 'leave'
   // Tab reaches the shown sesh, or the first entry drawn when the shown one is in a collapsed group.
   const tabStop = drawn.some(({ sesh }) => sesh.id === shownSeshId) ? shownSeshId : drawn[0]?.sesh.id
   const entry = (open: OpenSesh) => (
@@ -76,6 +179,18 @@ export function ActiveSeshes(props: ActiveSeshesProps) {
       shown={open.sesh.id === shownSeshId}
       tabStop={open.sesh.id === tabStop}
       floating={floatingTabIds.includes(open.sesh.id)}
+      split={splitMark(open.sesh.id)}
+      // A sesh in no split is a place to drop another sesh, to make a split of the two.
+      dropTarget={
+        blockOf.has(open.sesh.id)
+          ? undefined
+          : {
+              over: over === placeKey({ sesh: open.sesh.id }),
+              onDragOver: (event) => onDragOver(event, { sesh: open.sesh.id }),
+              onDragLeave,
+              onDrop: (event) => onDrop(event, { sesh: open.sesh.id }),
+            }
+      }
       onMenu={props.onMenu}
     />
   )
@@ -105,7 +220,11 @@ export function ActiveSeshes(props: ActiveSeshesProps) {
             if (!event.currentTarget.contains(event.relatedTarget))
               useAppStore.getState().holdActiveOrder('focus', false)
           }}
+          onDragOver={(event) => onDragOver(event, null)}
+          onDragLeave={onDragLeave}
+          onDrop={(event) => onDrop(event, null)}
         >
+          {groups && splits.map(splitGroup)}
           {groups
             ? groups.map((group) => {
                 const key = activeGroupKey(group.key)
@@ -132,11 +251,30 @@ export function ActiveSeshes(props: ActiveSeshesProps) {
                   </section>
                 )
               })
-            : seshes.map(entry)}
+            : flat()}
+          {canLeave && (
+            <p className={styles.dropOut} data-drop-out={over === OUTSIDE}>
+              Drop here to take it out of the split
+            </p>
+          )}
         </div>
       )}
     </>
   )
+}
+
+/** The place outside every split's group, as a drag is over it. */
+const OUTSIDE = 'outside'
+
+/** A name for a place in the Active section, to remember which one the drag is over. */
+function placeKey(place: ActivePlace): string {
+  if (place === null) return OUTSIDE
+  return 'split' in place ? place.split : `sesh:${place.sesh}`
+}
+
+function carriesSesh(event: DragEvent): boolean {
+  const { types } = event.dataTransfer
+  return types.includes(SESH_DRAG_TYPE) || types.includes(PANE_DRAG_TYPE)
 }
 
 /** The Active panel's buttons: group the open seshes by folder, and hide or show the rest of the list. */
@@ -187,7 +325,34 @@ interface ActiveEntryProps {
   /** The one entry Tab reaches. */
   tabStop: boolean
   floating: boolean
+  /** Set for a sesh in a split. */
+  split: SplitMark | undefined
+  /** Set for a sesh in no split: another sesh can be dropped on it, and `over` says one is over it now. */
+  dropTarget:
+    | {
+        over: boolean
+        onDragOver: (event: DragEvent<HTMLElement>) => void
+        onDragLeave: (event: DragEvent<HTMLElement>) => void
+        onDrop: (event: DragEvent<HTMLElement>) => void
+      }
+    | undefined
   onMenu: OnMenu
+}
+
+/** What an Active entry shows of its sesh's split. */
+interface SplitMark {
+  /** The names of the split's other seshes. */
+  others: string[]
+  /** Whether this sesh's pane fills the split now. */
+  maximised: boolean
+  /** Whether another pane fills the split, so this one is hidden. */
+  hidden: boolean
+}
+
+function splitText({ others, maximised, hidden }: SplitMark): string {
+  const withOthers = `In a split with ${others.join(', ')}`
+  if (maximised) return `${withOthers}. Maximised: the other panes are hidden`
+  return hidden ? `${withOthers}. Hidden while another pane is maximised: click to maximise this one` : withOthers
 }
 
 /** One open sesh: switch to it, float or dock its terminal, close it, and its menu. */
@@ -196,6 +361,8 @@ function ActiveEntry({
   shown,
   tabStop,
   floating,
+  split,
+  dropTarget,
   onMenu,
 }: ActiveEntryProps) {
   const agent = shownActivity(status, activity, background)
@@ -205,6 +372,13 @@ function ActiveEntry({
       className={`${styles.entry} ${shown ? styles.shown : ''}`}
       style={{ '--sesh-colour': seshColour(sesh.colour).background } as CSSProperties}
       data-colour={sesh.colour}
+      draggable
+      onDragStart={(event) => startSeshDrag(event.dataTransfer, { seshId: sesh.id, from: 'active' })}
+      onDragEnd={endSeshDrag}
+      data-drop={dropTarget?.over ? 'split' : undefined}
+      onDragOver={dropTarget?.onDragOver}
+      onDragLeave={dropTarget?.onDragLeave}
+      onDrop={dropTarget?.onDrop}
       onAuxClick={(event) => event.button === 1 && void requestClose(sesh.id)}
     >
       <button
@@ -224,6 +398,7 @@ function ActiveEntry({
           agent && activityText(agent, background),
           memoryLine(bytes),
           floating && FLOATING_TEXT,
+          split && splitText(split),
           MENU_TEXT,
         ]
           .filter(Boolean)
@@ -246,7 +421,19 @@ function ActiveEntry({
         )}
         <SeshNames sesh={sesh} classes={styles} />
         <LargeMemory bytes={bytes} />
+        {split &&
+          (split.maximised ? (
+            <Maximize2
+              size={12}
+              className={styles.maximisedMark}
+              data-split-mark="maximised"
+              aria-label={splitText(split)}
+            />
+          ) : (
+            <Columns2 size={12} className={styles.splitMark} data-split-mark="split" aria-label={splitText(split)} />
+          ))}
         {floating && <PictureInPicture2 size={14} className={styles.floatingMark} aria-label={FLOATING_TEXT} />}
+        {dropTarget?.over && <span className={styles.entryDrop}>Split with this sesh</span>}
       </button>
       <Button
         className={styles.entryAction}

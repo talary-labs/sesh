@@ -10,7 +10,11 @@ import type { BookmarkSuggestion } from '../../../shared/bookmarks/suggestions'
 import { AgentRequestsBar } from './AgentRequestsBar'
 import { BookmarkSuggestionBar } from '../bookmarks/BookmarkSuggestionBar'
 import { EndedNote } from './EndedNote'
-import { retryRestore } from '../actions'
+import { retryRestore, showSesh } from '../actions'
+import { PaneHeader } from '../split/PaneHeader'
+import { rectStyle } from '../split/pane-rects'
+import type { PanePlace } from '../split/SplitLayout'
+import splitStyles from '../split/Split.module.css'
 import { FloatingNotice } from '../floating/FloatingNotice'
 import { MarkdownView } from '../markdown/MarkdownView'
 import { RestoredNote, isRestoredStatus } from './RestoredNote'
@@ -21,6 +25,8 @@ import { TerminalView } from '../terminal/TerminalView'
 interface SeshViewProps {
   openSesh: OpenSesh
   shown: boolean
+  /** Set when the sesh shows as a pane of a split: where the pane is, and whether it has the keyboard. */
+  pane?: PanePlace | undefined
   /** The shown sesh takes the keyboard, unless a dialog has it. */
   takesKeyboard: boolean
   /** The tabs that float in a window of their own. The main window says so in their place. */
@@ -44,6 +50,7 @@ interface SeshViewProps {
 export function SeshView({
   openSesh,
   shown,
+  pane,
   takesKeyboard,
   floatingTabIds,
   settings,
@@ -55,12 +62,19 @@ export function SeshView({
 }: SeshViewProps) {
   const { sesh, status, shownTabId } = openSesh
   const tabIds = [sesh.id, ...namedTabs(openSesh).map(({ id }) => id)]
+  const takePaneKeyboard = (): void => showSesh(sesh.id, { focus: false })
   return (
     <section
-      className={`${styles.view} ${shown ? '' : styles.hidden}`}
+      className={`${styles.view} ${shown ? '' : styles.hidden} ${pane ? splitStyles.pane : ''}`}
+      style={pane ? rectStyle(pane.rect) : undefined}
       aria-label={seshLabel(sesh)}
       data-sesh-id={sesh.id}
+      data-pane={pane ? (pane.hasKeyboard ? 'keyboard' : 'other') : undefined}
+      // A click or the keyboard arriving in a pane makes it the pane with the keyboard.
+      onPointerDownCapture={pane && !pane.hasKeyboard ? takePaneKeyboard : undefined}
+      onFocusCapture={pane && !pane.hasKeyboard ? takePaneKeyboard : undefined}
     >
+      {pane && <PaneHeader openSesh={openSesh} hasKeyboard={pane.hasKeyboard} maximised={pane.maximised} />}
       <SeshTabs openSesh={openSesh} floatingTabIds={floatingTabIds} webWindows={webWindows} bookmarks={bookmarks} />
       {agentRequests.length > 0 && <AgentRequestsBar requests={agentRequests} shownTabId={shownTabId} />}
       {suggestion && <BookmarkSuggestionBar suggestion={suggestion} seshFolder={sesh.folder} shownTabId={shownTabId} />}

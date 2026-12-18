@@ -25,7 +25,12 @@ describe('SeshWindows', () => {
   let windows: SeshWindows
   let screensChanged: () => void
   /** Each web switch, with how often each window had been raised by then. */
-  let webSwitches: { seshId: string; raisedBefore: number; below?: bigint }[]
+  let webSwitches: { seshId: string; raisedBefore: number; below?: bigint; shownWith?: readonly string[] }[]
+  /** The seshes of the one split, when there is one. */
+  let together: string[]
+  let lookedAt: string[]
+  /** Whether one pane of the split fills it, the others hidden. */
+  let maximised: boolean
   let open: Map<string, OpenSesh>
   let shownTabs: string[]
 
@@ -47,6 +52,9 @@ describe('SeshWindows', () => {
     shownTabs = []
     main = new FakeWindow('main', screen, 'sesh')
     webSwitches = []
+    together = []
+    lookedAt = []
+    maximised = false
     floating = new FloatingWindows({
       createWindow: (seshId, bounds, title) => new FakeWindow(seshId, bounds, title),
       screens: { workAreas: () => [screen], primaryWorkArea: () => screen, workAreaMatching: () => screen },
@@ -64,12 +72,16 @@ describe('SeshWindows', () => {
       },
       onScreensChanged: (listener) => (screensChanged = listener),
       web: {
-        switchTo: (seshId, below) => {
+        switchTo: (seshId, below, shownWith) => {
           const raised = [main, ...['a', 'b'].map((id) => floating.windowOf(id) as FakeWindow | undefined)]
           const raisedBefore = raised.reduce((sum, w) => sum + (w ? w.focused + w.movedToTop : 0), 0)
-          webSwitches.push({ seshId, raisedBefore, below })
+          webSwitches.push({ seshId, raisedBefore, below, ...(shownWith?.length ? { shownWith } : {}) })
         },
       },
+      shownWith: (seshId) => (together.includes(seshId) && !maximised ? together : [seshId]),
+      panesWith: (seshId) => (together.includes(seshId) ? together : [seshId]),
+      onShown: (seshId) => lookedAt.push(seshId),
+      onLookedAt: (seshId) => lookedAt.push(seshId),
     })
   })
 
@@ -89,6 +101,67 @@ describe('SeshWindows', () => {
     floatingWindow('b').hasKeyboard = true
     expect(windows.isLookingAt('b')).toBe(true)
     expect(windows.isLookingAt('a')).toBe(false)
+  })
+
+  it('knows the user looks at every sesh of the split the focused main window shows', () => {
+    together = ['a', 'b']
+    main.hasKeyboard = true
+    windows.bringForward('a', { takeKeyboard: true })
+    expect(windows.isLookingAt('a')).toBe(true)
+    expect(windows.isLookingAt('b')).toBe(true)
+    expect(lookedAt).toEqual(['a', 'b'])
+    expect(webSwitches.at(-1)).toMatchObject({ seshId: 'a', shownWith: ['b'] })
+    main.hasKeyboard = false
+    expect(windows.isLookingAt('b')).toBe(false)
+  })
+
+  it('looks at a sesh that joins the shown split, and shows its web windows with it', () => {
+    main.hasKeyboard = true
+    windows.bringForward('a', { takeKeyboard: true })
+    expect(windows.isLookingAt('b')).toBe(false)
+    lookedAt = []
+    together = ['a', 'b']
+    windows.shownSplitChanged()
+    expect(lookedAt).toEqual(['a', 'b'])
+    expect(webSwitches.at(-1)).toMatchObject({ seshId: 'a', shownWith: ['b'] })
+    together = []
+    windows.shownSplitChanged()
+    expect(windows.isLookingAt('b')).toBe(false)
+    expect(webSwitches.at(-1)?.shownWith).toBeUndefined()
+  })
+
+  it('looks only at the maximised pane of a split, and still moves to a pane that stays when it leaves', () => {
+    together = ['a', 'b']
+    maximised = true
+    main.hasKeyboard = true
+    windows.bringForward('a', { takeKeyboard: true })
+    expect(windows.isLookingAt('a')).toBe(true)
+    expect(windows.isLookingAt('b')).toBe(false)
+    expect(webSwitches.at(-1)?.shownWith).toBeUndefined()
+    main.webContents.sent.length = 0
+    windows.leavingSplit('a')
+    expect(main.webContents.sent[0]).toEqual(['seshes:show-requested', 'b'])
+  })
+
+  it('tells its main window from any other window', () => {
+    expect(windows.isMain(main.webContents)).toBe(true)
+    windows.toggleFloating('a')
+    expect(windows.isMain(floatingWindow('a').webContents)).toBe(false)
+    main.closed = true
+    expect(windows.isMain(main.webContents)).toBe(false)
+  })
+
+  it('moves to a pane that stays when the shown sesh is about to leave its split', () => {
+    together = ['a', 'b']
+    windows.bringForward('b', { takeKeyboard: true })
+    main.webContents.sent.length = 0
+    windows.leavingSplit('a')
+    expect(main.webContents.sent).toEqual([])
+    windows.leavingSplit('b')
+    expect(main.webContents.sent).toEqual([
+      ['seshes:show-requested', 'a'],
+      ['terminal:focus', 'a'],
+    ])
   })
 
   it('brings a docked sesh forward in the main window, which shows it', () => {

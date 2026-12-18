@@ -1,5 +1,6 @@
 import { beforeEach, describe, expect, it } from 'vitest'
 import { NO_BACKGROUND_WORK, type OpenSesh } from '../../shared/sesh'
+import type { Split } from '../../shared/splits'
 import { useAppStore } from './store'
 
 function open(id: string): OpenSesh {
@@ -25,7 +26,56 @@ function open(id: string): OpenSesh {
 const shown = (): string | null => useAppStore.getState().shownSeshId
 
 describe('app store', () => {
-  beforeEach(() => useAppStore.setState({ seshes: [], shownSeshId: null, notices: [] }))
+  beforeEach(() =>
+    useAppStore.setState({
+      seshes: [],
+      shownSeshId: null,
+      notices: [],
+      splits: [],
+      seshDrag: null,
+      heldActiveOrder: null,
+      activeHolds: { pointer: false, focus: false, drag: false },
+    }),
+  )
+
+  const split = (...seshIds: string[]): Split => ({
+    id: 'one',
+    seshIds,
+    layout: 'columns',
+    rowShares: [1],
+    columnShares: [seshIds.map(() => 1 / seshIds.length)],
+  })
+
+  it('shows a pane that is left when the shown sesh of a split closes', () => {
+    const store = useAppStore.getState()
+    // d sits between the panes in open order, and is not the one to show.
+    store.setSeshes([open('a'), open('b'), open('d'), open('c')])
+    store.setSplits([split('a', 'b', 'c')])
+    store.show('b')
+    store.setSeshes([open('a'), open('d'), open('c')])
+    expect(shown()).toBe('c')
+    store.setSplits([split('a', 'c')])
+    store.setSeshes([open('a'), open('d')])
+    expect(shown()).toBe('a')
+  })
+
+  it('leaves the shown sesh alone when the splits change', () => {
+    const store = useAppStore.getState()
+    store.setSeshes([open('a'), open('b')])
+    store.setSplits([split('a', 'b')])
+    store.show('b')
+    store.setSplits([])
+    expect(shown()).toBe('b')
+  })
+
+  it('holds the Active order still for as long as a sesh is dragged', () => {
+    const store = useAppStore.getState()
+    store.setSeshes([open('a'), open('b')])
+    store.setSeshDrag({ seshId: 'a', from: 'active' })
+    expect(useAppStore.getState().heldActiveOrder).not.toBeNull()
+    store.setSeshDrag(null)
+    expect(useAppStore.getState().heldActiveOrder).toBeNull()
+  })
 
   it('keeps the web windows the main process reports, leaving the shown sesh alone', () => {
     useAppStore.getState().setSeshes([open('a')])

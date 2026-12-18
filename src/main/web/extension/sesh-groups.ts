@@ -303,15 +303,15 @@ export class SeshGroups {
   }
 
   /**
-   * Expands the shown sesh's groups, then collapses the other open seshes' groups, so a window keeps an open tab to
+   * Expands the groups of the seshes in view, then collapses the other open seshes' groups, so a window keeps an open tab to
    * select. Groups of no open sesh stay as they are, and so does a window that would be left with no open tab.
    */
-  show(seshId: string, open: ReadonlySet<string>): void {
+  show(inView: ReadonlySet<string>, open: ReadonlySet<string>): void {
     for (const window of this.tabs.windows()) {
       const wanted = new Map<number, boolean>()
       for (const { id, collapsed } of window.groups) {
         const owner = this.owners.get(groupKeyIn(window, id))
-        wanted.set(id, owner !== undefined && open.has(owner) ? owner !== seshId : collapsed)
+        wanted.set(id, owner !== undefined && open.has(owner) ? !inView.has(owner) : collapsed)
       }
       // Chrome opens a new tab of its own when a collapse would leave no tab to show.
       const keepsOpenTab = window.tabs.some(({ groupId }) => groupId === NO_GROUP || wanted.get(groupId) === false)

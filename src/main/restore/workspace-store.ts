@@ -1,4 +1,6 @@
 import { MAX_KEPT_TABS, isWebAddress, type KeptTab, type SavedGroup } from '../web/extension/sesh-groups'
+import { parseSplit } from '../../shared/splits'
+import type { SavedSplit } from '../splits/splits'
 import { join } from 'node:path'
 import { DEFAULT_BROWSER, isBrowserId } from '../../shared/browsers'
 import type { ReportProblem } from '../app/notices'
@@ -53,8 +55,19 @@ function parseWorkspace(saved: unknown): Workspace | undefined {
     seshes: listOf(saved.seshes, parseSesh),
     floating: listOf(saved.floating, parseSavedFloat),
     web: listOf(saved.web, parseWeb),
+    ...splitsOf(saved.splits),
     ...groupsOf(saved.groups),
   }
+}
+
+function splitsOf(value: unknown): { splits?: SavedSplit[] } {
+  const splits = listOf(value, (item) => {
+    const split = parseSplit(item, '')
+    if (!split) return undefined
+    const { id: _id, ...kept } = split
+    return kept
+  })
+  return splits.length > 0 ? { splits } : {}
 }
 
 function groupsOf(value: unknown): { groups?: SavedGroup[] } {

@@ -1,4 +1,5 @@
 import type { AgentRequest } from './agent-requests'
+import type { JoinPlace, Split, SplitLayout } from './splits'
 import type {
   Bookmark,
   BookmarkDraft,
@@ -81,6 +82,18 @@ export interface InvokeChannels {
   'floating:dock': { args: [tabId: string]; result: void }
   /** The ids of the tabs that float now. */
   'floating:list': { args: []; result: string[] }
+  'splits:list': { args: []; result: Split[] }
+  /** Puts an open sesh beside another, making or growing a split. Resolves to `'full'` when there is no room. */
+  'splits:join': { args: [seshId: string, targetSeshId: string, place: JoinPlace]; result: 'joined' | 'full' }
+  /** Two seshes of one split change places. */
+  'splits:swap': { args: [seshId: string, otherSeshId: string]; result: void }
+  /** Takes a sesh out of its split; it stays open. */
+  'splits:leave': { args: [seshId: string]; result: void }
+  /** Lets one pane fill its split, the others hidden but kept; or shows every pane of its split again. */
+  'splits:set-maximised': { args: [seshId: string, maximised: boolean]; result: void }
+  'splits:set-layout': { args: [splitId: string, layout: SplitLayout]; result: void }
+  /** Sets the sizes of a split's rows and panes, as shares. */
+  'splits:set-shares': { args: [splitId: string, rowShares: number[], columnShares: number[][]]; result: void }
   'list:entries': { args: []; result: ListEntry[] }
   'list:layout': { args: []; result: ListLayout }
   'list:update-layout': { args: [patch: ListLayoutPatch]; result: ListLayout }
@@ -244,6 +257,7 @@ export interface EventChannels {
   'seshes:show-requested': [seshId: string]
   /** The ids of the tabs that float, after any of them floated or docked. */
   'floating:changed': [tabIds: string[]]
+  'splits:changed': [splits: Split[]]
   'list:changed': [entries: ListEntry[]]
   /** The main process changed the layout itself, such as forgetting hidden ids no longer in the list. */
   'list:layout-changed': [layout: ListLayout]
@@ -320,6 +334,16 @@ export interface SeshApi {
     dock: Invoke<'floating:dock'>
     list: Invoke<'floating:list'>
     onChanged: On<'floating:changed'>
+  }
+  splits: {
+    list: Invoke<'splits:list'>
+    join: Invoke<'splits:join'>
+    swap: Invoke<'splits:swap'>
+    leave: Invoke<'splits:leave'>
+    setLayout: Invoke<'splits:set-layout'>
+    setMaximised: Invoke<'splits:set-maximised'>
+    setShares: Invoke<'splits:set-shares'>
+    onChanged: On<'splits:changed'>
   }
   list: {
     entries: Invoke<'list:entries'>

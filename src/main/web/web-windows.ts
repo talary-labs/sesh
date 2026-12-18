@@ -124,6 +124,8 @@ export class WebWindows extends EventEmitter<{ changed: [windows: WebWindow[]]; 
   /** Each sesh's windows as they stacked when the user last left the sesh, top first. */
   private readonly stackOrder = new Map<string, bigint[]>()
   private shownSeshId?: string
+  /** Every sesh in view: the shown one and the seshes shown with it in a split. */
+  private shownIds: ReadonlySet<string> = new Set()
   private queue: Promise<unknown> = Promise.resolve()
   /** Each browser's profile names, read when one of its windows is taken. */
   private readonly profiles = new Map<BrowserId, string[]>()
@@ -282,7 +284,7 @@ export class WebWindows extends EventEmitter<{ changed: [windows: WebWindow[]]; 
   showOpen(seshId: string, text: string, browser?: BrowserId, { raise = true } = {}): boolean {
     const address = webAddress(text)
     const tab = address ? this.groups?.tabOn(seshId, address) : undefined
-    const shown = raise && (this.shownSeshId === undefined || this.shownSeshId === seshId)
+    const shown = raise && (this.shownSeshId === undefined || this.shownIds.has(seshId))
     if (tab && (browser === undefined || tab.browser === browser)) {
       if (shown) {
         this.options.tabs?.showTab(tab.windowKey, tab.tabId)
@@ -316,32 +318,45 @@ export class WebWindows extends EventEmitter<{ changed: [windows: WebWindow[]]; 
   }
 
   /**
-   * Steps the other open seshes' windows back, when the setting is on, and brings this sesh's windows forward in the
-   * order they stacked when the user left it, just below the window `below` when given.
+   * Steps back the windows of the open seshes not in view, when the setting is on, and brings this sesh's windows
+   * forward in the order they stacked when the user left it, just below the window `below` when given. The seshes
+   * `shownWith` it in a split stay in view, behind this sesh's windows.
    */
-  switchTo(seshId: string, below?: bigint): void {
+  switchTo(seshId: string, below?: bigint, shownWith: readonly string[] = []): void {
     const { control } = this.options
-    if (this.groupsShownFor !== seshId) {
-      this.groupsShownFor = seshId
+    const inView = new Set([seshId, ...shownWith])
+    const groupsFor = [...inView].sort().join('\n')
+    if (this.groupsShownFor !== groupsFor) {
+      this.groupsShownFor = groupsFor
       this.groupsShown = false
     }
+    const before = this.shownIds
+    const left = this.shownSeshId
+    this.shownIds = inView
     this.showGroups()
     if (!control.canControl) return
     this.checkWindows()
-    const left = this.shownSeshId
-    // Showing the sesh already shown leaves its windows as the user has arranged them since.
-    if (left === seshId) return
+    const cameIntoView = [...inView].filter((id) => id !== seshId && !before.has(id))
+    const wentOutOfView = [...before].some((id) => !inView.has(id))
+    // Showing what is shown already leaves the windows as the user has arranged them since.
+    if (left === seshId && cameIntoView.length === 0 && !wentOutOfView) return
     this.shownSeshId = seshId
-    if (left !== undefined) this.rememberStacking(left)
+    if (left !== undefined && left !== seshId) this.rememberStacking(left)
     if (this.options.stepBackOthers()) {
       for (const window of this.windows.values()) {
-        if (window.ref && window.seshId !== seshId && this.openSeshes.has(window.seshId)) control.stepBack(window.ref)
+        if (window.ref && !inView.has(window.seshId) && this.openSeshes.has(window.seshId)) {
+          control.stepBack(window.ref)
+        }
       }
     }
-    if (!this.openSeshes.has(seshId)) return
-    for (const ref of this.inRaiseOrder(seshId)) {
-      this.keepOnScreen(ref)
-      control.raise(ref, below)
+    // Raised last, this sesh's windows end in front of the others in view.
+    const toRaise = left === seshId && cameIntoView.length === 0 ? [] : [...cameIntoView, seshId]
+    for (const id of toRaise) {
+      if (!this.openSeshes.has(id)) continue
+      for (const ref of this.inRaiseOrder(id)) {
+        this.keepOnScreen(ref)
+        control.raise(ref, below)
+      }
     }
   }
 
@@ -501,10 +516,10 @@ export class WebWindows extends EventEmitter<{ changed: [windows: WebWindow[]]; 
 
   /** Expands the shown sesh's groups and collapses the others', once per switch, as soon as the extension reports. */
   private showGroups(): void {
-    const seshId = this.groupsShownFor
-    if (this.groupsShown || seshId === undefined || !this.groups || this.options.tabs?.windows().length === 0) return
+    if (this.groupsShown || this.groupsShownFor === undefined || !this.groups) return
+    if (this.options.tabs?.windows().length === 0) return
     this.groupsShown = true
-    this.groups.show(seshId, new Set(this.openSeshes.keys()))
+    this.groups.show(this.shownIds, new Set(this.openSeshes.keys()))
   }
 
   /**
@@ -838,8 +853,8 @@ export class WebWindows extends EventEmitter<{ changed: [windows: WebWindow[]]; 
 
   /** Whether an open sesh's windows are out of the way because another sesh is shown. */
   private isSteppedBack(seshId: string): boolean {
-    const shown = this.shownSeshId
-    return shown !== undefined && shown !== seshId && this.openSeshes.has(seshId) && this.options.stepBackOthers()
+    const hidden = this.shownSeshId !== undefined && !this.shownIds.has(seshId)
+    return hidden && this.openSeshes.has(seshId) && this.options.stepBackOthers()
   }
 
   private stillOpen(window: Owned): boolean {

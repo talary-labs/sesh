@@ -70,6 +70,21 @@ export function HelpDialog({ onClose }: { onClose: () => void }) {
         sesh&apos;s name does the same for that sesh only.
       </p>
       <p>
+        A split shows two to six open seshes together. Drag a sesh from the Active section onto the shown sesh and drop
+        it on a marked zone: left, right or bottom. Dropped on a split, it goes before or after the pane you drop it on,
+        or across the bottom. Right-click a sesh in Active and choose Show beside the shown sesh for the same without
+        dragging. The Columns or Tiled button at the top switches the split between columns side by side and two rows; a
+        split too wide for the window shows tiled. Drag the bar between two panes or two rows to resize them, or focus
+        it and use the arrow keys; double-click it to make them equal. Drag a pane by its header onto another pane to
+        swap them. The pane with the keyboard has its header filled with the sesh&apos;s colour, and the buttons at the
+        top act on it: click a pane, or press <kbd>{shortcutKey('next-pane')}</kbd> and{' '}
+        <kbd>{shortcutKey('previous-pane')}</kbd>, to move the keyboard. To work in one pane for a while, maximise it
+        with the button on its header, a double-click on the header or <kbd>{shortcutKey('maximise-pane')}</kbd>: it
+        fills the split, and the others stay in the split, hidden, until you choose Show all or press the key again. In
+        Active the seshes of a split are joined by a line: drag a sesh onto them to add it, or out of them to take it
+        out, as the button on its pane header does. Splits come back after a restart.
+      </p>
+      <p>
         Below the Active section, the folder groups show every closed sesh and every other Claude Code conversation on
         this computer, grouped by the folder it runs in, newest first. A dashed circle is a closed sesh and a terminal
         icon a conversation started outside sesh. Click either to carry on where it left off. Hover over a folder for

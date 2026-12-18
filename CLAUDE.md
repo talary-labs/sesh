@@ -33,9 +33,18 @@ Features are built one OpenSpec change at a time, from the top of `docs/ideas.md
      timings report lists every test that no longer runs. A change speeds up only its own tests; slowness elsewhere,
      or creep in `e2e/timings-history.md`, becomes its own change in `docs/ideas.md`.
    - The change's scenarios checked by hand (a hand-check task for the owner, listed in the owner's working notes).
-6. Archive the change (`/opsx:archive`) on the branch, so the main specs are updated before the merge. A change is
+6. Write the release note when the change has something to see: one page for the feature,
+   `docs/release-notes/<version>/<feature>.md`, in the same commit as the change. It is mostly pictures: a one-line
+   intro, then for each thing the feature gives a short heading, a picture, and one line saying what it shows and how
+   to do it. When the feature changed or removed something, the page ends with a section "Changed or removed": one
+   line for each thing, saying what is gone or works differently, what replaces it, and what happened to the user's
+   saved settings; the index marks such an entry in brackets. The pictures are saved by the end-to-end tests, with
+   made-up data, and copied to `docs/release-notes/<version>/images/<feature>/`. `<version>` is the release the
+   change ships in: `1.0.` and the number of commits on `main` plus one. Add the page to the index,
+   `docs/release-notes/README.md`, newest first.
+7. Archive the change (`/opsx:archive`) on the branch, so the main specs are updated before the merge. A change is
    never merged unarchived.
-7. Save the final full run as the new baseline (`npm run test:e2e:timings -- --save-baseline`, which also adds a line
+8. Save the final full run as the new baseline (`npm run test:e2e:timings -- --save-baseline`, which also adds a line
    to `e2e/timings-history.md`) and commit both, then
    squash merge into `main` locally (`git merge --squash`), one commit named after the change, then push `main` and
    delete the branch.

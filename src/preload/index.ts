@@ -43,6 +43,16 @@ const api: SeshApi = {
     onChanged: (listener) => on('seshes:changed', listener),
     onShowRequested: (listener) => on('seshes:show-requested', listener),
   },
+  splits: {
+    list: () => invoke('splits:list'),
+    join: (seshId, targetSeshId, place) => invoke('splits:join', seshId, targetSeshId, place),
+    swap: (seshId, otherSeshId) => invoke('splits:swap', seshId, otherSeshId),
+    leave: (seshId) => invoke('splits:leave', seshId),
+    setMaximised: (seshId, maximised) => invoke('splits:set-maximised', seshId, maximised),
+    setLayout: (splitId, layout) => invoke('splits:set-layout', splitId, layout),
+    setShares: (splitId, rowShares, columnShares) => invoke('splits:set-shares', splitId, rowShares, columnShares),
+    onChanged: (listener) => on('splits:changed', listener),
+  },
   floating: {
     toggle: (tabId) => invoke('floating:toggle', tabId),
     dock: (tabId) => invoke('floating:dock', tabId),

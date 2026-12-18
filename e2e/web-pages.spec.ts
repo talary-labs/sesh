@@ -228,3 +228,37 @@ test('keeps the setting to leave other seshes’ windows in view after a restart
     await again.kill()
   }
 })
+
+test('the web windows of every sesh in the shown split stay in view, and a sesh that leaves it steps back', async ({
+  sesh,
+  dirs,
+}) => {
+  const a = await sesh.startSesh(folder(dirs, 'a'))
+  const b = await sesh.startSesh(folder(dirs, 'b'))
+  const c = await sesh.startSesh(folder(dirs, 'c'))
+  for (const [seshId, address] of [
+    [a, 'alpha.example.com'],
+    [b, 'beta.example.com'],
+    [c, 'gamma.example.com'],
+  ] as const) {
+    await sesh.page.evaluate(([id, text]) => window.sesh.web.open(id, text), [seshId, address] as const)
+  }
+  /** The first title words of the browser windows that are in view. */
+  const inView = (): string[] =>
+    fakeBrowserFile(dirs)
+      .windows.filter(({ minimised }) => !minimised)
+      .map(({ title }) => title.split(' ')[0] ?? '')
+      .sort()
+  await expect.poll(() => fakeBrowserFile(dirs).windows.length).toBe(3)
+
+  await sesh.page.evaluate(([id, to]) => window.sesh.splits.join(id, to, 'after'), [b, a] as const)
+  await sesh.activeEntry(a).click()
+  await expect.poll(inView).toEqual(['alpha.example.com', 'beta.example.com'])
+  // The keyboard moves to the other pane: its window comes to the front, and none steps back.
+  await sesh.terminal(b).click()
+  await expect.poll(() => browserStacking(dirs)[0]).toBe('beta.example.com')
+  expect(inView()).toEqual(['alpha.example.com', 'beta.example.com'])
+
+  await sesh.page.evaluate((id) => window.sesh.splits.leave(id), a)
+  await expect.poll(inView).toEqual(['beta.example.com'])
+})

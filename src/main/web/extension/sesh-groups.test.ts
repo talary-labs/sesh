@@ -181,7 +181,7 @@ describe('SeshGroups', () => {
     const collapsed = new Set([1, 3])
     window.groups = window.groups.map((group) => ({ ...group, collapsed: collapsed.has(group.id) }))
     tabs.report([window])
-    groups.show('a', new Set(['a', 'b']))
+    groups.show(new Set(['a']), new Set(['a', 'b']))
     expect(tabs.sent).toEqual([
       ['collapse', 'edge:1', false],
       ['collapse', 'edge:2', true],
@@ -201,7 +201,7 @@ describe('SeshGroups', () => {
     ])
     shared.groups = shared.groups.map((group) => ({ ...group, collapsed: group.id === 1 }))
     tabs.report([lone, shared])
-    groups.show('a', new Set(['a', 'b']))
+    groups.show(new Set(['a']), new Set(['a', 'b']))
     expect(tabs.sent).toEqual([
       ['collapse', 'edge:1', false],
       ['collapse', 'edge:3', true],

@@ -51,6 +51,7 @@ uses (a **sesh** is one task's session; its **conversation** is the Claude Code 
 | Web windows and pages | `src/main/web` | | `src/shared/web.ts`, `web-address.ts`, `browsers.ts` |
 | The browser extension | `src/main/web/extension`, `resources/browser-extension` | `src/renderer/src/settings/ExtensionSection.tsx` | `src/shared/extension.ts` |
 | Markdown files | `src/main/markdown` | `src/renderer/src/markdown` | `src/shared/markdown.ts` |
+| Split view: several seshes shown together | `src/main/splits` | `src/renderer/src/split`, and the groups in `src/renderer/src/list/ActiveSeshes.tsx` | `src/shared/splits.ts` |
 | Floating windows | `src/main/windows` | `src/renderer/src/floating` | `src/shared/floating.ts` |
 | Bookmarks | `src/main/bookmarks` | `src/renderer/src/bookmarks` | `src/shared/bookmarks` |
 | Notifications and Do not disturb | `src/main/notifications` (`do-not-disturb.ts` turns it on and off, ends a timed one and says what arrived) | `src/renderer/src/notifications` | `src/shared/notifications.ts`, `do-not-disturb.ts` |

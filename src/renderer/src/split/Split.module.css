@@ -1,0 +1,156 @@
+.area {
+  position: relative;
+  height: 100%;
+}
+
+/* A pane of a split: placed by its share of the area. */
+.pane {
+  position: absolute;
+  overflow: hidden;
+}
+
+.header {
+  display: flex;
+  flex-shrink: 0;
+  align-items: center;
+  gap: 6px;
+  height: 24px;
+  padding: 0 2px 0 8px;
+  border-bottom: 1px solid var(--border);
+  background: var(--bg-raised);
+  color: var(--text-muted);
+  font-size: 12px;
+  cursor: grab;
+}
+
+/* The pane with the keyboard: its header is filled with the sesh's colour. */
+.header[data-has-keyboard='true'] {
+  background: var(--sesh-colour, var(--accent));
+  color: var(--sesh-text, var(--accent-text));
+}
+
+.dot {
+  flex-shrink: 0;
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: var(--sesh-colour, transparent);
+}
+
+.header[data-has-keyboard='true'] .dot {
+  background: currentcolor;
+}
+
+.names {
+  display: flex;
+  flex: 1;
+  align-items: baseline;
+  gap: 6px;
+  min-width: 0;
+}
+
+.name,
+.folder {
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+
+.folder {
+  flex-shrink: 1;
+  min-width: 0;
+  font-size: 11px;
+  opacity: 0.75;
+}
+
+.paneButton,
+.showAll {
+  padding: 2px;
+  border-color: transparent;
+  background: transparent;
+  color: inherit;
+}
+
+.showAll {
+  gap: 4px;
+  padding: 1px 6px;
+  border-color: currentcolor;
+  font-size: 11px;
+}
+
+/* Says that the other panes of the split are hidden. */
+.maximised {
+  flex-shrink: 0;
+  font-weight: 600;
+}
+
+.header[data-maximised='true'] {
+  cursor: default;
+}
+
+.bar {
+  position: absolute;
+  z-index: 2;
+  background: var(--border);
+  touch-action: none;
+}
+
+.bar:hover,
+.bar:focus-visible,
+.bar[data-dragging='true'] {
+  background: var(--accent);
+  outline: none;
+}
+
+.bar[data-kind='column'] {
+  width: 5px;
+  margin-left: -2px;
+  cursor: col-resize;
+}
+
+.bar[data-kind='row'] {
+  right: 0;
+  left: 0;
+  height: 5px;
+  margin-top: -2px;
+  cursor: row-resize;
+}
+
+/* Above the panes while a sesh is dragged, so the terminals below see none of the drag. */
+.zones {
+  position: absolute;
+  z-index: 5;
+  inset: 0;
+  background: rgb(0 0 0 / 35%);
+}
+
+.zone {
+  position: absolute;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 8px;
+  border: 2px dashed var(--accent);
+  border-radius: var(--radius);
+  background: rgb(59 142 234 / 12%);
+  color: var(--text);
+  font-size: 13px;
+  text-align: center;
+}
+
+.zone[data-over='true'] {
+  border-style: solid;
+  background: rgb(59 142 234 / 45%);
+  color: var(--accent-text);
+  font-weight: 600;
+}
+
+.refused {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  color: var(--text);
+  font-size: 14px;
+}

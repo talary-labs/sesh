@@ -10,7 +10,8 @@ import { SeshView } from './sesh/SeshView'
 import { Sidebar } from './list/Sidebar'
 import { useAppShortcuts } from './hooks/useAppShortcuts'
 import { useMainProcessSync } from './hooks/useMainProcessSync'
-import { shownOpenSesh, useAppStore } from './store'
+import { SplitLayout } from './split/SplitLayout'
+import { shownOpenSesh, shownSplit, useAppStore } from './store'
 
 export function App() {
   useMainProcessSync()
@@ -19,6 +20,7 @@ export function App() {
   const {
     seshes,
     shownSeshId,
+    split,
     floatingTabIds,
     settings,
     dialogOpen,
@@ -36,6 +38,7 @@ export function App() {
       return {
         seshes: state.seshes,
         shownSeshId: state.shownSeshId,
+        split: shownSplit(state),
         floatingTabIds: state.floatingTabIds,
         settings: state.settings,
         dialogOpen: state.dialog !== null || state.notices.length > 0 || state.arrivedIds.length > 0,
@@ -73,21 +76,24 @@ export function App() {
         />
         <main className={styles.main}>
           {seshes.length === 0 && <EmptyState onNewSesh={() => void newSesh()} />}
-          {seshes.map((openSesh) => (
-            <SeshView
-              key={openSesh.sesh.id}
-              openSesh={openSesh}
-              shown={openSesh.sesh.id === shownSeshId}
-              takesKeyboard={openSesh.sesh.id === shownSeshId && !dialogOpen}
-              floatingTabIds={floatingTabIds}
-              settings={settings}
-              webWindows={webWindows.filter(({ seshId }) => seshId === openSesh.sesh.id)}
-              bookmarks={bookmarks}
-              agentRequests={agentRequests.filter(({ seshId }) => seshId === openSesh.sesh.id)}
-              suggestion={bookmarkSuggestions.find(({ seshId }) => seshId === openSesh.sesh.id)}
-              onClose={() => void requestClose(openSesh.sesh.id)}
-            />
-          ))}
+          <SplitLayout seshes={seshes} shownSeshId={shownSeshId} split={split}>
+            {(openSesh, placement) => (
+              <SeshView
+                key={openSesh.sesh.id}
+                openSesh={openSesh}
+                shown={placement.shown}
+                pane={placement.pane}
+                takesKeyboard={openSesh.sesh.id === shownSeshId && !dialogOpen}
+                floatingTabIds={floatingTabIds}
+                settings={settings}
+                webWindows={webWindows.filter(({ seshId }) => seshId === openSesh.sesh.id)}
+                bookmarks={bookmarks}
+                agentRequests={agentRequests.filter(({ seshId }) => seshId === openSesh.sesh.id)}
+                suggestion={bookmarkSuggestions.find(({ seshId }) => seshId === openSesh.sesh.id)}
+                onClose={() => void requestClose(openSesh.sesh.id)}
+              />
+            )}
+          </SplitLayout>
         </main>
       </div>
       <Dialogs />

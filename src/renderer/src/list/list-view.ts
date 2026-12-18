@@ -1,4 +1,5 @@
 import { folderKey, folderName } from '../../../shared/folders'
+import type { Split } from '../../../shared/splits'
 import type { Pin } from '../../../shared/pins'
 import type { OpenSesh, Sesh } from '../../../shared/sesh'
 import type { ListEntry } from '../../../shared/sesh-list'
@@ -179,15 +180,68 @@ export function byRecent(
   entries: ListEntry[],
   held: readonly string[] | null,
   grouped = false,
+  splits: readonly Split[] = [],
+): OpenSesh[] {
+  const sorted = byRecentAlone(seshes, entries, held, grouped)
+  return splits.length === 0 ? sorted : splitsTogether(sorted, splits, grouped)
+}
+
+/** The seshes of a split in the Active section, in pane order: those of them that are drawn. */
+export interface ActiveSplit {
+  split: Split
+  seshes: OpenSesh[]
+}
+
+/** The splits that have a sesh among `seshes`, in the order their first sesh comes there. */
+export function activeSplits(seshes: OpenSesh[], splits: readonly Split[]): ActiveSplit[] {
+  const byId = new Map(seshes.map((open) => [open.sesh.id, open]))
+  const place = new Map(seshes.map((open, index) => [open.sesh.id, index]))
+  const first = (split: Split): number => Math.min(...split.seshIds.map((id) => place.get(id) ?? Infinity))
+  return splits
+    .map((split) => ({ split, seshes: split.seshIds.flatMap((id) => byId.get(id) ?? []) }))
+    .filter((active) => active.seshes.length > 0)
+    .sort((a, b) => first(a.split) - first(b.split))
+}
+
+/** The seshes that are in no split. */
+export function outsideSplits(seshes: OpenSesh[], splits: readonly Split[]): OpenSesh[] {
+  const inSplit = new Set(splits.flatMap((split) => split.seshIds))
+  return seshes.filter(({ sesh }) => !inSplit.has(sesh.id))
+}
+
+/**
+ * `sorted` with each split's seshes next to each other in pane order, at the place of the first of them; `grouped`,
+ * every split comes before the seshes in no split.
+ */
+function splitsTogether(sorted: OpenSesh[], splits: readonly Split[], grouped: boolean): OpenSesh[] {
+  const active = activeSplits(sorted, splits)
+  if (grouped) return [...active.flatMap((split) => split.seshes), ...outsideSplits(sorted, splits)]
+  const blockOf = new Map(active.flatMap((block) => block.seshes.map((open) => [open.sesh.id, block] as const)))
+  const placed = new Set<ActiveSplit>()
+  return sorted.flatMap((open) => {
+    const block = blockOf.get(open.sesh.id)
+    if (!block) return [open]
+    if (placed.has(block)) return []
+    placed.add(block)
+    return block.seshes
+  })
+}
+
+function byRecentAlone(
+  seshes: OpenSesh[],
+  entries: ListEntry[],
+  held: readonly string[] | null,
+  grouped: boolean,
 ): OpenSesh[] {
   if (held) {
     const place = new Map(held.map((id, index) => [id, index]))
     const kept = seshes.filter(({ sesh }) => place.has(sesh.id))
     kept.sort((a, b) => (place.get(a.sesh.id) ?? 0) - (place.get(b.sesh.id) ?? 0))
-    const opened = byRecent(
+    const opened = byRecentAlone(
       seshes.filter(({ sesh }) => !place.has(sesh.id)),
       entries,
       null,
+      false,
     )
     const order = [...kept]
     // Oldest first, so each one lands above those opened after it.
@@ -209,9 +263,15 @@ export function activeOrder(
   entries: ListEntry[],
   grouped: boolean,
   held: readonly string[] | null,
+  splits: readonly Split[] = [],
 ): string[] {
-  const sorted = byRecent(seshes, entries, held, grouped)
-  const drawn = grouped ? activeGroups(sorted, entries).flatMap((group) => group.seshes) : sorted
+  const sorted = byRecent(seshes, entries, held, grouped, splits)
+  const drawn = grouped
+    ? [
+        ...activeSplits(sorted, splits).flatMap((split) => split.seshes),
+        ...activeGroups(outsideSplits(sorted, splits), entries).flatMap((group) => group.seshes),
+      ]
+    : sorted
   return drawn.map(({ sesh }) => sesh.id)
 }
 

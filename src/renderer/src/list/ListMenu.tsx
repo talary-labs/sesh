@@ -32,6 +32,8 @@ export interface MenuItem {
   icon: LucideIcon
   tooltip: string
   onSelect: () => void
+  /** Shown but not usable; the tooltip says why. */
+  disabled?: boolean
 }
 
 /** Whether a key press asks for a menu: the menu key, or Shift+F10. */
@@ -132,14 +134,17 @@ export function ListMenu({ anchor, label, items, onClose }: ListMenuProps) {
       onKeyDown={onKey}
       onContextMenu={(event) => event.preventDefault()}
     >
-      {items.map(({ label: itemLabel, icon: Icon, tooltip, onSelect }) => (
+      {items.map(({ label: itemLabel, icon: Icon, tooltip, onSelect, disabled }) => (
         <button
           key={itemLabel}
           type="button"
           role="menuitem"
           className={styles.item}
           title={tooltip}
-          onClick={() => select(onSelect)}
+          aria-disabled={disabled ?? false}
+          onClick={() => {
+            if (!disabled) select(onSelect)
+          }}
         >
           <Icon size={16} aria-hidden />
           {itemLabel}

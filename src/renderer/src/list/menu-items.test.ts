@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest'
 import type { Pin } from '../../../shared/pins'
 import type { Sesh } from '../../../shared/sesh'
 import type { ListEntry, ListLayout } from '../../../shared/sesh-list'
+import type { Split } from '../../../shared/splits'
 import type { MenuTarget } from './ListMenu'
 import { keptWhileListHidden, menuItems } from './menu-items'
 
@@ -26,6 +27,61 @@ const sesh = {
 function labels(target: MenuTarget, pins: Pin[] = []): string[] {
   return menuItems(target, LAYOUT, pins, 'File Explorer').map((item) => item.label)
 }
+
+describe('menuItems for splits', () => {
+  const split = (id: string, ...seshIds: string[]): Split => ({
+    id,
+    seshIds,
+    layout: 'columns',
+    rowShares: [1],
+    columnShares: [[]],
+  })
+  const items = (seshId: string, splits: Split[], shownSeshId: string | null) =>
+    menuItems({ kind: 'sesh', sesh: { ...sesh, id: seshId }, section: 'active' }, LAYOUT, [], 'File Explorer', {
+      splits,
+      shownSeshId,
+      name: (id) => id.toUpperCase(),
+    })
+  const item = (seshId: string, splits: Split[], shownSeshId: string | null, label: string) =>
+    items(seshId, splits, shownSeshId).find((found) => found.label === label)
+
+  it('offers to show a sesh beside the shown one', () => {
+    expect(item('b', [], 'a', 'Show beside the shown sesh')?.disabled).toBe(false)
+  })
+
+  it('says why a sesh cannot be shown beside the shown one', () => {
+    const beside = 'Show beside the shown sesh'
+    expect(item('a', [], 'a', beside)?.disabled).toBe(true)
+    expect(item('a', [], 'a', beside)?.tooltip).toContain('shown one')
+    const inShown = item('b', [split('one', 'a', 'b')], 'a', beside)
+    expect(inShown?.disabled).toBe(true)
+    expect(inShown?.tooltip).toContain('already in the shown split')
+    const six = [split('six', 'a', 'b', 'c', 'd', 'e', 'f')]
+    expect(item('g', six, 'a', beside)).toMatchObject({ disabled: true, tooltip: 'A split holds 6 seshes at most' })
+    expect(item('b', [], null, beside)?.disabled).toBe(true)
+  })
+
+  it('does not offer a hidden pane of the shown split beside the shown sesh while another pane is maximised', () => {
+    const maximised = [{ ...split('one', 'a', 'b', 'c'), maximised: 'a' }]
+    const hidden = item('b', maximised, 'a', 'Show beside the shown sesh')
+    expect(hidden?.disabled).toBe(true)
+    expect(hidden?.tooltip).toContain('already in the shown split')
+  })
+
+  it('offers to take a sesh out of its split, and to add it to each other split', () => {
+    const splits = [split('one', 'a', 'b'), split('two', 'c', 'd'), split('six', 'e', 'f', 'g', 'h', 'i', 'j')]
+    const labels = items('a', splits, 'z').map((found) => found.label)
+    expect(labels).toContain('Take out of split')
+    expect(labels).toContain('Add to the split with C, D')
+    expect(labels).not.toContain('Add to the split with A, B')
+    expect(item('a', splits, 'z', 'Add to the split with E, F, G, H, I, J')?.disabled).toBe(true)
+    expect(items('x', [], 'z').map((found) => found.label)).not.toContain('Take out of split')
+  })
+
+  it('offers nothing about splits without them', () => {
+    expect(labels({ kind: 'sesh', sesh, section: 'active' })).not.toContain('Show beside the shown sesh')
+  })
+})
 
 describe('menuItems', () => {
   it('offers Pin folder on a folder in Active, Conversations and Hidden, with opening it', () => {

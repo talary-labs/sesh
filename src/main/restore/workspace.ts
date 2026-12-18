@@ -1,6 +1,7 @@
 import type { SavedGroup } from '../web/extension/sesh-groups'
 import type { BrowserId } from '../../shared/browsers'
 import type { Rect } from '../windows/placement'
+import type { SavedSplit } from '../splits/splits'
 
 /** What sesh keeps of an open sesh to bring it back after a restart. */
 export interface SavedSesh {
@@ -66,6 +67,8 @@ export interface Workspace {
   seshes: SavedSesh[]
   floating: SavedFloat[]
   web: SavedWebWindow[]
+  /** The splits: which seshes show together, and how. */
+  splits?: SavedSplit[]
   /** Which sesh each browser tab group is, by its key from sesh's browser extension. */
   groups?: SavedGroup[]
 }

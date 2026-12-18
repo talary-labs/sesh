@@ -1,4 +1,5 @@
 import path from 'node:path'
+import { MAX_PANES, isJoinPlace, isSplitLayout, type JoinPlace, type SplitLayout } from '../../shared/splits'
 import { SUGGESTION_ANSWERS, type SuggestionAnswer } from '../../shared/bookmarks/suggestions'
 import type { BookmarkDraft, BookmarkRef } from '../../shared/bookmarks/types'
 import { isDoNotDisturbDuration, type DoNotDisturbDuration } from '../../shared/do-not-disturb'
@@ -52,6 +53,35 @@ export function terminalSize(value: unknown, name: string): number {
 }
 
 /** A place in a list: a whole number from 0. A place past the end is the caller's to bring into range. */
+export function joinPlace(value: unknown): JoinPlace {
+  if (!isJoinPlace(value)) throw new InvalidInputError('place must be before, after or bottom')
+  return value
+}
+
+export function splitLayout(value: unknown): SplitLayout {
+  if (!isSplitLayout(value)) throw new InvalidInputError('layout must be columns or tiled')
+  return value
+}
+
+/** A list of at most six positive shares. */
+export function shares(value: unknown, name: string): number[] {
+  const valid =
+    Array.isArray(value) &&
+    value.length >= 1 &&
+    value.length <= MAX_PANES &&
+    value.every((share) => typeof share === 'number' && Number.isFinite(share) && share > 0)
+  if (!valid) throw new InvalidInputError(`${name} must be a list of 1 to ${MAX_PANES} positive numbers`)
+  return value as number[]
+}
+
+/** The shares of the panes of one or two rows. */
+export function rowsOfShares(value: unknown, name: string): number[][] {
+  if (!Array.isArray(value) || value.length < 1 || value.length > 2) {
+    throw new InvalidInputError(`${name} must be a list of 1 or 2 rows`)
+  }
+  return value.map((row) => shares(row, name))
+}
+
 export function listIndex(value: unknown, name: string): number {
   if (!Number.isSafeInteger(value) || (value as number) < 0)
     throw new InvalidInputError(`${name} must be a whole number from 0`)

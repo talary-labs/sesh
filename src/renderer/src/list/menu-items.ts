@@ -1,4 +1,17 @@
-import { Eye, EyeOff, FolderOpen, FolderPlus, Hourglass, Pin as PinIcon, PinOff } from 'lucide-react'
+import {
+  Columns2,
+  Eye,
+  EyeOff,
+  FolderOpen,
+  FolderPlus,
+  Hourglass,
+  PanelTopClose,
+  Pin as PinIcon,
+  PinOff,
+  SquareSplitHorizontal,
+} from 'lucide-react'
+import { MAX_PANES, SPLIT_FULL_TEXT, canJoin, splitOf, type Split } from '../../../shared/splits'
+import { addToSplit, leaveSplit, showBesideShown } from '../split/split-actions'
 import { folderKey } from '../../../shared/folders'
 import type { Pin } from '../../../shared/pins'
 import type { ListLayout } from '../../../shared/sesh-list'
@@ -67,11 +80,75 @@ function openFolderItem(folder: string, label: string, fileManager: string): Men
   }
 }
 
+/** What the menu needs to offer splits: the splits, the shown sesh, and each open sesh's name. */
+export interface SplitMenuContext {
+  splits: readonly Split[]
+  shownSeshId: string | null
+  name: (seshId: string) => string
+}
+
+/** Show beside the shown sesh, take out of its split, and add to each other split. */
+function splitItems(seshId: string, { splits, shownSeshId, name }: SplitMenuContext): MenuItem[] {
+  const own = splitOf(splits, seshId)
+  // Every pane of the shown split, also the ones hidden while another is maximised.
+  const shownPanes = shownSeshId === null ? [] : (splitOf(splits, shownSeshId)?.seshIds ?? [shownSeshId])
+  const whyNot =
+    shownSeshId === null
+      ? 'No sesh is shown'
+      : seshId === shownSeshId
+        ? 'This sesh is the shown one. Use this on another sesh to show it beside this one'
+        : shownPanes.includes(seshId)
+          ? 'This sesh is already in the shown split'
+          : !canJoin(splits, seshId, shownSeshId)
+            ? SPLIT_FULL_TEXT
+            : undefined
+  const items: MenuItem[] = [
+    {
+      label: 'Show beside the shown sesh',
+      icon: Columns2,
+      tooltip:
+        whyNot ??
+        'Show this sesh in the window next to the shown one, as a split. Dragging it onto the shown sesh does the same',
+      disabled: whyNot !== undefined,
+      onSelect: () => showBesideShown(seshId),
+    },
+  ]
+  for (const split of splits) {
+    if (split === own) continue
+    const full = split.seshIds.length >= MAX_PANES
+    const names = split.seshIds.map(name).join(', ')
+    items.push({
+      label: `Add to the split with ${names}`,
+      icon: SquareSplitHorizontal,
+      tooltip: full
+        ? SPLIT_FULL_TEXT
+        : `Add this sesh to that split as its last pane. Dragging it onto the group does the same`,
+      disabled: full,
+      onSelect: () => addToSplit(seshId, split),
+    })
+  }
+  if (own) {
+    items.push({
+      label: 'Take out of split',
+      icon: PanelTopClose,
+      tooltip: 'Take this sesh out of its split. It stays open, on its own',
+      onSelect: () => leaveSplit(seshId),
+    })
+  }
+  return items
+}
+
 /**
  * What the menu on a row or group offers, by what it is and which section it is in. `fileManager` names the system's
- * file manager.
+ * file manager. With `split`, an open sesh's menu offers the splits too.
  */
-export function menuItems(target: MenuTarget, layout: ListLayout, pins: Pin[], fileManager: string): MenuItem[] {
+export function menuItems(
+  target: MenuTarget,
+  layout: ListLayout,
+  pins: Pin[],
+  fileManager: string,
+  split?: SplitMenuContext,
+): MenuItem[] {
   const openRowFolder = (folder: string): MenuItem =>
     openFolderItem(folder, `Open folder in ${fileManager}`, fileManager)
 
@@ -88,6 +165,7 @@ export function menuItems(target: MenuTarget, layout: ListLayout, pins: Pin[], f
         ]
       : []
     return [
+      ...(split ? splitItems(sesh.id, split) : []),
       ...endWait,
       ...conversationPinItems(seshConversationIds(sesh), sesh.folder, pins),
       openRowFolder(sesh.folder),

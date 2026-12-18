@@ -1,9 +1,12 @@
 import { describe, expect, it } from 'vitest'
 import type { OpenSesh } from '../../../shared/sesh'
 import type { ListEntry } from '../../../shared/sesh-list'
+import type { Split } from '../../../shared/splits'
 import {
   activeGroups,
   activeOrder,
+  activeSplits,
+  outsideSplits,
   byRecent,
   conversationPin,
   entryCount,
@@ -321,6 +324,46 @@ describe('byRecent and activeOrder', () => {
     ]
     expect(activeOrder(more, written, true, held)).toEqual(['e', 'b', 'd', 'a', 'c'])
     expect(activeOrder(more, written, false, held)).toEqual(['e', 'd', 'b', 'a', 'c'])
+  })
+
+  const split = (id: string, ...seshIds: string[]): Split => ({
+    id,
+    seshIds,
+    layout: 'columns',
+    rowShares: [1],
+    columnShares: [seshIds.map(() => 1 / seshIds.length)],
+  })
+
+  it('keeps the seshes of a split together, in pane order, at the place of its most recent sesh', () => {
+    // By activity: b, a, c. A split of c then b sits where b is.
+    const splits = [split('one', 'c', 'b')]
+    expect(ids(byRecent(seshes, written, null, false, splits))).toEqual(['c', 'b', 'a'])
+    expect(activeOrder(seshes, written, false, null, splits)).toEqual(['c', 'b', 'a'])
+    // A split whose newest sesh is a comes after b.
+    expect(activeOrder(seshes, written, false, null, [split('two', 'c', 'a')])).toEqual(['b', 'c', 'a'])
+  })
+
+  it('puts the splits first when grouped by folder, and leaves their seshes out of the folder groups', () => {
+    const splits = [split('one', 'c', 'b')]
+    const sorted = byRecent(seshes, written, null, true, splits)
+    expect(ids(sorted)).toEqual(['c', 'b', 'a'])
+    expect(activeSplits(sorted, splits).map((block) => ids(block.seshes))).toEqual([['c', 'b']])
+    const groups = activeGroups(outsideSplits(sorted, splits), written)
+    expect(groups.map((group) => [group.folder, ids(group.seshes)])).toEqual([['/work/support', ['a']]])
+    expect(activeOrder(seshes, written, true, null, splits)).toEqual(['c', 'b', 'a'])
+  })
+
+  it('narrows a split to the seshes drawn, and leaves out a split with none', () => {
+    const splits = [split('one', 'c', 'b'), split('two', 'x', 'y')]
+    const matching = seshes.filter(({ sesh: { id } }) => id !== 'b')
+    const blocks = activeSplits(byRecent(matching, written, null, false, splits), splits)
+    expect(blocks.map((block) => [block.split.id, ids(block.seshes)])).toEqual([['one', ['c']]])
+  })
+
+  it('keeps a split together in a held order too', () => {
+    const splits = [split('one', 'a', 'c')]
+    expect(activeOrder(seshes, written, false, ['b', 'a', 'c'], splits)).toEqual(['b', 'a', 'c'])
+    expect(activeOrder(seshes, written, false, ['a', 'b', 'c'], splits)).toEqual(['a', 'c', 'b'])
   })
 
   it('holds a held order, with seshes opened since at the top and closed ones left out', () => {

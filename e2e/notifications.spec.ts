@@ -156,3 +156,23 @@ test('This sesh only narrows the list, its count and its actions to the shown se
   await expect(entries).toHaveAttribute('data-done', 'false')
   await expect(notificationsButton(sesh)).toHaveAttribute('data-unread', '1')
 })
+
+test('a turn that finishes in another pane of the shown split is seen: no notification and no done icon', async ({
+  sesh,
+  dirs,
+}) => {
+  const a = await sesh.startSesh(folder(dirs, 'alpha'))
+  const b = await sesh.startSesh(folder(dirs, 'beta'))
+  const c = await sesh.startSesh(folder(dirs, 'gamma'))
+  await sesh.page.evaluate(([id, to]) => window.sesh.splits.join(id, to, 'after'), [b, a] as const)
+  await sesh.activeEntry(a).click()
+  await expect(sesh.page.locator(`section[data-pane][data-sesh-id="${b}"]`)).toBeVisible()
+
+  // b is in view beside a; c is not.
+  finishTurn(sesh, b, 'Done in the other pane.')
+  finishTurn(sesh, c, 'Done out of view.')
+  await expect.poll(async () => (await toasts(sesh)).map(({ seshId }) => seshId)).toEqual([c])
+  await expect(sesh.activeEntry(c)).toHaveAttribute('data-activity', 'done')
+  await expect(sesh.activeEntry(b)).not.toHaveAttribute('data-activity')
+  await expect(notificationsButton(sesh)).toHaveAttribute('data-unread', '1')
+})

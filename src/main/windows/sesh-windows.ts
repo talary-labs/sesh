@@ -21,9 +21,15 @@ export interface SeshWindowsOptions {
   /** Calls `listener` when a screen is removed or its size or position changes. */
   onScreensChanged(listener: () => void): void
   /** The seshes' web windows, brought forward just below the window showing the sesh's shown tab. */
-  web: { switchTo(seshId: string, below?: bigint): void }
-  /** Called with the sesh brought forward, which the main window shows. */
-  onShown?(seshId: string): void
+  web: { switchTo(seshId: string, below?: bigint, shownWith?: readonly string[]): void }
+  /** The seshes in view when a sesh is shown: its split's unless one pane is maximised, or the sesh alone. */
+  shownWith?(seshId: string): string[]
+  /** Every sesh of a sesh's split, in view or not, or the sesh alone. */
+  panesWith?(seshId: string): string[]
+  /** Called with each sesh brought into view; `front` is true for the one asked for. */
+  onShown?(seshId: string, front: boolean): void
+  /** Called with a sesh that came into view beside the shown one. */
+  onLookedAt?(seshId: string): void
 }
 
 /**
@@ -43,6 +49,24 @@ export class SeshWindows {
     options.onScreensChanged(() => options.floating.keepOnScreens())
   }
 
+  /**
+   * A sesh is about to leave its split: when the main window shows it, the window moves to a pane that stays, with the
+   * keyboard, so it keeps showing what is left of the split.
+   */
+  leavingSplit(seshId: string): void {
+    if (this.shownSeshId !== seshId) return
+    const panes = this.options.panesWith?.(seshId) ?? [seshId]
+    const left = panes.filter((id) => id !== seshId)
+    const next = left[Math.min(panes.indexOf(seshId), left.length - 1)]
+    if (next !== undefined) this.bringForward(next, { takeKeyboard: true })
+  }
+
+  /** Whether a request came from sesh's main window, the one window that may change the splits. */
+  isMain(sender: EventTarget): boolean {
+    const { main } = this.options
+    return !main.isDestroyed() && main.webContents === sender
+  }
+
   floatingTabIds(): string[] {
     return this.options.floating.tabIds()
   }
@@ -59,22 +83,54 @@ export class SeshWindows {
     const window = floatingWindow ?? (main.isDestroyed() ? undefined : main)
     if (!window) return
     if (!floatingWindow) this.shownSeshId = seshId
-    this.options.onShown?.(seshId)
+    const inView = floatingWindow ? [seshId] : this.inView(seshId)
+    for (const id of inView) this.options.onShown?.(id, id === seshId)
     raiseWindow(window, takeKeyboard)
     // Placed below the terminal's window straight away, so a web window never shows in front of it first.
-    web.switchTo(seshId, nativeHandle(window))
+    web.switchTo(
+      seshId,
+      nativeHandle(window),
+      inView.filter((id) => id !== seshId),
+    )
     if (!floatingWindow) sendTo(main.webContents, 'seshes:show-requested', seshId)
     if (takeKeyboard) sendTo(window.webContents, 'terminal:focus', tabId)
   }
 
   /**
-   * Whether the user is looking at an open sesh: the main window has the keyboard and shows it, or one of its floating
-   * windows has the keyboard.
+   * The split of the sesh the main window shows changed: the seshes now in view are looked at, and the web windows
+   * follow what is in view.
+   */
+  shownSplitChanged(): void {
+    const { main, web } = this.options
+    const seshId = this.shownSeshId
+    if (seshId === undefined || main.isDestroyed() || !this.options.openSesh(seshId)) return
+    const inView = this.inView(seshId)
+    if (this.mainHasKeyboard()) for (const id of inView) this.options.onLookedAt?.(id)
+    web.switchTo(
+      seshId,
+      nativeHandle(main),
+      inView.filter((id) => id !== seshId),
+    )
+  }
+
+  /**
+   * Whether the user is looking at an open sesh: the main window has the keyboard and shows it, alone or in a split,
+   * or one of its floating windows has the keyboard.
    */
   isLookingAt(seshId: string): boolean {
-    const { main, floating } = this.options
-    if (!main.isDestroyed() && main.isFocused() && !main.isMinimized() && this.shownSeshId === seshId) return true
+    const { floating } = this.options
+    const shown = this.shownSeshId
+    if (shown !== undefined && this.mainHasKeyboard() && this.inView(shown).includes(seshId)) return true
     return floating.tabIds().some((tabId) => seshIdOfTab(tabId) === seshId && floating.windowOf(tabId)?.isFocused())
+  }
+
+  private mainHasKeyboard(): boolean {
+    const { main } = this.options
+    return !main.isDestroyed() && main.isFocused() && !main.isMinimized()
+  }
+
+  private inView(seshId: string): string[] {
+    return this.options.shownWith?.(seshId) ?? [seshId]
   }
 
   /** Floats a tab of an open sesh in a window of its own, or docks it back when it floats. */

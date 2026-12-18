@@ -84,6 +84,7 @@ Linux needs a C++ toolchain and one more step after `npm install`; see [docs/dev
 ## Read more
 
 - [docs/vision.md](docs/vision.md): why sesh exists and what it aims to do.
+- [docs/release-notes](docs/release-notes/README.md): what each release added, in pictures.
 - [docs/ideas.md](docs/ideas.md): every idea, its priority, and what has been decided.
 - [docs/code-map.md](docs/code-map.md): where each part of the code lives and how the parts talk.
 - [docs/development.md](docs/development.md): scripts, tests and environment variables.

@@ -13,6 +13,7 @@ export function useMainProcessSync(): void {
     const {
       setSeshes,
       setFloatingTabIds,
+      setSplits,
       setSettings,
       setListEntries,
       setListLayout,
@@ -31,6 +32,7 @@ export function useMainProcessSync(): void {
     const {
       seshes,
       floating,
+      splits,
       settings,
       list,
       pins,
@@ -49,6 +51,7 @@ export function useMainProcessSync(): void {
       syncFromMain(pins.onChanged, pins.list, setPins),
       syncFromMain(seshes.onChanged, seshes.list, setSeshes),
       syncFromMain(floating.onChanged, floating.list, setFloatingTabIds),
+      syncFromMain(splits.onChanged, splits.list, setSplits),
       syncFromMain(settings.onChanged, settings.get, setSettings),
       syncFromMain(web.onChanged, web.list, setWebWindows),
       syncFromMain(agentRequests.onChanged, agentRequests.list, setAgentRequests),

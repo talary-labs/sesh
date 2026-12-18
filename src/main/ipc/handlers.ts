@@ -39,6 +39,7 @@ import type { FakeBrowserWindowControl } from '../web/fake-browser-window-contro
 import { fakePid, fakeTitle } from '../web/fake-browsers'
 import type { WebWindows } from '../web/web-windows'
 import type { SeshWindows } from '../windows/sesh-windows'
+import type { Splits } from '../splits/splits'
 import {
   InvalidInputError,
   MAX_ID_LENGTH,
@@ -49,6 +50,10 @@ import {
   bookmarkRef,
   bookmarkTags,
   bool,
+  joinPlace,
+  rowsOfShares,
+  shares,
+  splitLayout,
   closeAnswer,
   doNotDisturbDuration,
   suggestionAnswer,
@@ -71,6 +76,7 @@ export interface IpcServices {
   settings: SettingsStore
   notices: Notices
   windows: SeshWindows
+  splits: Splits
   web: WebWindows
   agentPages: AgentPages
   agentMarkdown: AgentMarkdown
@@ -162,6 +168,7 @@ function invokeHandlers({
   settings,
   notices,
   windows,
+  splits,
   web,
   agentPages,
   agentMarkdown,
@@ -204,6 +211,11 @@ function invokeHandlers({
     return seshId
   }
 
+  /** Refuses a change to the splits from a window that does not show them, such as a tab's floating window. */
+  const fromSplitWindow = (event: IpcMainInvokeEvent): void => {
+    if (!windows.isMain(event.sender)) throw new InvalidInputError('this window cannot change splits')
+  }
+
   const doNotDisturbScope = (seshId: unknown): DoNotDisturbScope =>
     seshId === null ? { all: true } : { seshId: knownSeshId(seshId) }
 
@@ -238,6 +250,36 @@ function invokeHandlers({
     'seshes:shown': async () => (await shownSeshId()) ?? null,
     'seshes:retry': (_event, seshId) => seshes.retry(openSeshId(seshId)),
     'seshes:resume': (_event, seshId) => seshes.resume(openSeshId(seshId)),
+    'splits:list': () => splits.list(),
+    'splits:join': (event, seshId, targetSeshId, place) => {
+      fromSplitWindow(event)
+      return splits.join(openSeshId(seshId), openSeshId(targetSeshId), joinPlace(place))
+    },
+    'splits:swap': (event, seshId, otherSeshId) => {
+      fromSplitWindow(event)
+      splits.swap(openSeshId(seshId), openSeshId(otherSeshId))
+    },
+    'splits:leave': (event, seshId) => {
+      fromSplitWindow(event)
+      const leaving = openSeshId(seshId)
+      splits.leave(leaving, () => windows.leavingSplit(leaving))
+    },
+    'splits:set-maximised': (event, seshId, maximised) => {
+      fromSplitWindow(event)
+      splits.setMaximised(openSeshId(seshId), bool(maximised, 'maximised'))
+    },
+    'splits:set-layout': (event, splitId, layout) => {
+      fromSplitWindow(event)
+      splits.setLayout(text(splitId, 'splitId', MAX_ID_LENGTH), splitLayout(layout))
+    },
+    'splits:set-shares': (event, splitId, rowShares, columnShares) => {
+      fromSplitWindow(event)
+      splits.setShares(
+        text(splitId, 'splitId', MAX_ID_LENGTH),
+        shares(rowShares, 'rowShares'),
+        rowsOfShares(columnShares, 'columnShares'),
+      )
+    },
     'floating:toggle': (_event, tabId) => windows.toggleFloating(openTabId(tabId)),
     'floating:dock': (_event, tabId) => windows.dock(text(tabId, 'tabId', MAX_ID_LENGTH)),
     'floating:list': () => windows.floatingTabIds(),

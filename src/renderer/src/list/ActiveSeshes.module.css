@@ -109,3 +109,79 @@
 .group .entryButton {
   padding-left: 26px;
 }
+
+/* The seshes of one split: a band with a line down its left side. Rows keep their height. */
+.split {
+  margin: 4px 4px 4px 3px;
+  /* A gap keeps the group's line apart from each row's own coloured strip. */
+  padding-left: 2px;
+  border-left: 6px solid var(--text-muted);
+  border-radius: 4px;
+  background: rgb(255 255 255 / 5%);
+  overflow: hidden;
+}
+
+/* The split the window shows. */
+.split[data-shown='true'] {
+  border-left-color: var(--accent);
+  background: rgb(59 142 234 / 10%);
+}
+
+/* A sesh dragged over the group can be dropped to join it. */
+.split[data-drop='join'] {
+  outline: 2px dashed var(--accent);
+  outline-offset: -2px;
+  background: rgb(59 142 234 / 15%);
+}
+
+.split[data-drop='full'] {
+  outline: 2px dashed var(--warning, #d9a441);
+  outline-offset: -2px;
+}
+
+.splitDrop {
+  margin: 0;
+  padding: 3px 10px;
+  color: var(--text);
+  font-size: 11px;
+}
+
+.splitMark,
+.maximisedMark {
+  flex-shrink: 0;
+  color: var(--text-muted);
+}
+
+.maximisedMark {
+  color: var(--accent);
+}
+
+/* Where a sesh dragged out of a split is dropped. */
+.dropOut {
+  margin: 4px 6px;
+  padding: 6px 8px;
+  border: 1px dashed var(--border);
+  border-radius: var(--radius);
+  color: var(--text-muted);
+  font-size: 12px;
+  text-align: center;
+}
+
+.dropOut[data-drop-out='true'] {
+  border-color: var(--accent);
+  background: rgb(59 142 234 / 15%);
+  color: var(--text);
+}
+
+/* A sesh dragged over this one can be dropped to make a split of the two. */
+.entry[data-drop='split'] {
+  outline: 2px dashed var(--accent);
+  outline-offset: -2px;
+  background: rgb(59 142 234 / 15%);
+}
+
+.entryDrop {
+  flex-shrink: 0;
+  color: var(--text);
+  font-size: 11px;
+}

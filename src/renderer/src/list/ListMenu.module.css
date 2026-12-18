@@ -30,3 +30,8 @@
   background: var(--bg-hover);
   outline: none;
 }
+
+.item[aria-disabled='true'] {
+  color: var(--text-muted);
+  cursor: default;
+}

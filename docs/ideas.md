@@ -433,6 +433,24 @@ The owner's requests while using sesh day to day, newest last. Each is discussed
       extension), the page waits as a question in its sesh instead of opening.
     - Not done: a schedule, turning it on when a screen share starts, and following Windows' own Do not disturb.
 
+51. **Split view: several seshes side by side** (2026-12-18, P2, done in `split-view`). The owner wants to see several
+    seshes at once: drag a sesh from Active onto the window to split it, 2 to 6 panes, resize the panes, drag one over
+    another to swap them, a button to switch between all columns and a tiled form with the last panes across the
+    bottom, and the whole split popped out to a window on another screen.
+    - Done in `split-view`: the split in sesh's main window. Made by a drop from Active on the left, right or bottom
+      of the shown sesh, on a pane of the shown split to add to it, on another sesh in Active, or from the right-click
+      menu. Two layouts: columns, and tiled in two rows (3 panes: two over one; 5: three over two; 6: three over
+      three). Six panes at most. Bars to resize, double-click for equal. Swap by dragging a pane's header. One pane
+      has the keyboard, and the bar at the top of the window acts on it. Splits come back after a restart.
+    - Decided there: the web windows of every sesh in the shown split stay in view, and every sesh in it counts as
+      looked at. A split set to columns shows tiled while the window is too narrow.
+    - One pane can be maximised for a while and the rest shown again as they were (Maximise, Show all).
+    - A split is a group in Active: its seshes next to each other, joined by a line at their side. A sesh is dragged
+      into a group, from group to group, or out of one there. Active still has no reordering by hand; a group sorts
+      by its most recent sesh.
+    - Next, as its own change `split-view-float`: the whole split in a window of its own, docked back like a floating
+      tab.
+    - Later, if wanted: a fourth pane, two by two.
 52. **A Pages panel: the pages the owner uses, learned from the browser** (2026-12-18, to do, after split view). The
     owner has 4 bookmarks and still searches in the browser: the search box is hidden in a sesh's "+" menu, and a
     page must be saved before sesh knows it. Wanted: sesh learns the pages from what the owner visits, as a
@@ -462,6 +480,7 @@ The owner's requests while using sesh day to day, newest last. Each is discussed
 54. **The repo is public** (2026-12-18; no behaviour, so no OpenSpec change). Security and contribution pages, a pull
     request template, commits under a no-reply address, and the owner's working notes and review pictures kept out
     of the repo.
+      tab, and a drop target for seshes dragged from Active.
 
 ## Ideas, not planned yet
 

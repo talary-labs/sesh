@@ -51,6 +51,32 @@ describe('WorkspaceKeeper', () => {
     expect(saved[0]?.seshes.map(({ id }) => id)).toEqual(['a', 'b'])
   })
 
+  it('saves the splits, and keeps saved ones whose seshes are not back yet while restoring', () => {
+    const split = (...seshIds: string[]) => ({
+      seshIds,
+      layout: 'columns' as const,
+      rowShares: [1],
+      columnShares: [[0.5, 0.5]],
+    })
+    let current = [split('a', 'b')]
+    const from: Workspace = { seshes: [], floating: [], web: [], splits: [split('a', 'b'), split('c', 'd')] }
+    const k = new WorkspaceKeeper({
+      save: (workspace) => saved.push(workspace),
+      seshes: () => seshes,
+      floating: () => [],
+      web: () => [],
+      splits: () => current,
+      isKept: () => false,
+      restoredFrom: from,
+    })
+    expect(k.workspace().splits).toEqual([split('a', 'b')])
+    k.hold()
+    expect(k.workspace().splits).toEqual([split('a', 'b'), split('c', 'd')])
+    k.release()
+    current = []
+    expect(k.workspace()).not.toHaveProperty('splits')
+  })
+
   it('keeps the shown sesh while it is open', () => {
     const k = keeper()
     k.setShown('b')

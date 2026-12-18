@@ -11,6 +11,9 @@ export type ShortcutAction =
   | 'notifications'
   | 'next-tab'
   | 'previous-tab'
+  | 'next-pane'
+  | 'previous-pane'
+  | 'maximise-pane'
   | 'search-list'
   | 'toggle-list'
   | 'toggle-list-collapsed'
@@ -92,6 +95,24 @@ export const SHORTCUTS: Shortcut[] = [
     keys: ['Ctrl+Alt+PageUp'],
     description: "Show the shown sesh's previous tab. Web pages are skipped, as they show in their own window",
     matches: (e) => ctrlAlt(e) && e.key === 'PageUp',
+  },
+  {
+    action: 'next-pane',
+    keys: ['Ctrl+Alt+Right'],
+    description: 'In a split, give the keyboard to the next pane',
+    matches: (e) => ctrlAlt(e) && e.key === 'ArrowRight',
+  },
+  {
+    action: 'previous-pane',
+    keys: ['Ctrl+Alt+Left'],
+    description: 'In a split, give the keyboard to the previous pane',
+    matches: (e) => ctrlAlt(e) && e.key === 'ArrowLeft',
+  },
+  {
+    action: 'maximise-pane',
+    keys: ['Ctrl+Alt+Up'],
+    description: 'In a split, maximise the pane with the keyboard, or show all panes again',
+    matches: (e) => ctrlAlt(e) && e.key === 'ArrowUp',
   },
   {
     action: 'float-sesh',

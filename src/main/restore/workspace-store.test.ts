@@ -52,6 +52,22 @@ describe('WorkspaceStore', () => {
     expect(new WorkspaceStore(dir, vi.fn()).get()).toEqual(workspace)
   })
 
+  it('keeps the splits, and leaves out one it cannot read', () => {
+    const dir = tempDir()
+    const split = { seshIds: ['s1', 's2'], layout: 'tiled', rowShares: [0.6, 0.4], columnShares: [[1], [1]] }
+    writeFileSync(
+      path.join(dir, 'workspace.json'),
+      JSON.stringify({
+        version: 1,
+        workspace: {
+          ...workspace,
+          splits: [split, { seshIds: ['s1'], layout: 'columns' }, { seshIds: ['a', 'b'], layout: 'grid' }, 7],
+        },
+      }),
+    )
+    expect(new WorkspaceStore(dir, vi.fn()).get().splits).toEqual([split])
+  })
+
   it('leaves out entries it cannot read and keeps the rest', () => {
     const dir = tempDir()
     const file = path.join(dir, 'workspace.json')

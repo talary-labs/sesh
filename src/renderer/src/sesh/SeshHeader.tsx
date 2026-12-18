@@ -9,6 +9,7 @@ import { NOTHING_TO_PIN_TEXT, toggleConversationPin } from '../list/pin-actions'
 import { useAppStore } from '../store'
 import { statusText } from './sesh-labels'
 import { shortcutKey } from '../shortcuts'
+import { SplitLayoutSwitch } from '../split/SplitLayoutSwitch'
 import { Button } from '../components/Button'
 import styles from './SeshHeader.module.css'
 import { SeshNames } from './SeshNames'
@@ -94,6 +95,7 @@ export function SeshHeader({
             tooltip={`Close this sesh: its conversation ends and is kept, to open again later (${shortcutKey('close-sesh')})`}
             onClick={() => onClose(shown.sesh.id)}
           />
+          <SplitLayoutSwitch />
         </>
       )}
       <div className={styles.app}>

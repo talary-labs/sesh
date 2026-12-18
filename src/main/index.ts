@@ -56,6 +56,8 @@ import { createWebWindows } from './web/electron-web-windows'
 import { BrowserExtension } from './web/extension/browser-extension'
 import { WorkspaceKeeper } from './restore/workspace-keeper'
 import { restoreWorkspace } from './restore/restore-workspace'
+import { Splits } from './splits/splits'
+import { shownWith, splitOf } from '../shared/splits'
 import { WorkspaceStore } from './restore/workspace-store'
 import { createFakeWebWindows } from './web/fake-browsers'
 import { isTagWindow } from './web/tag-window'
@@ -292,6 +294,7 @@ void app.whenReady().then(() => {
     mainWindowBounds: () => mainWindow.getNormalBounds(),
     isQuitting: () => lifecycle.isQuitting,
   })
+  const splits = new Splits()
   const windows = new SeshWindows({
     main: mainWindow,
     floating,
@@ -299,10 +302,16 @@ void app.whenReady().then(() => {
     showTab: (tabId) => seshes.showTab(tabId),
     onScreensChanged,
     web,
-    onShown: (seshId) => {
-      keeper.setShown(seshId)
+    shownWith: (seshId) => shownWith(splits.list(), seshId),
+    panesWith: (seshId) => splitOf(splits.list(), seshId)?.seshIds ?? [seshId],
+    onShown: (seshId, front) => {
+      if (front) {
+        keeper.setShown(seshId)
+        splits.shown(seshId)
+      }
       lookedAt(seshId)
     },
+    onLookedAt: (seshId) => lookedAt(seshId),
   })
   // Bringing a window to the front that shows a sesh is looking at it.
   app.on('browser-window-focus', () => {
@@ -361,6 +370,7 @@ void app.whenReady().then(() => {
     save: (workspace) => workspaceStore.set(workspace),
     seshes: () => seshes.toSave(),
     floating: () => floating.snapshot(),
+    splits: () => splits.snapshot(),
     web: () => web.toSave(),
     groups: () => web.groupsToSave(),
     isKept: (conversationId) => lookup.find(conversationId) !== undefined,
@@ -377,6 +387,8 @@ void app.whenReady().then(() => {
     bookmarkSuggestions.keepOnly(open.map(({ sesh }) => sesh.id))
     markdownFiles.update(open)
     broadcast('seshes:changed', open)
+    // After the windows know which seshes closed, so one that shows a split can move to a pane that is left.
+    splits.update(new Set(open.map(({ sesh }) => sesh.id)))
     keep()
     describeSeshes()
   })
@@ -449,6 +461,11 @@ void app.whenReady().then(() => {
     keep()
   })
   floating.on('placed', keep)
+  splits.on('changed', (current) => {
+    broadcast('splits:changed', current)
+    windows.shownSplitChanged()
+    keep()
+  })
   web.on('changed', (current) => {
     broadcast('web:changed', current)
     keep()
@@ -481,7 +498,7 @@ void app.whenReady().then(() => {
     .catch(() => [])
     .then((running) =>
       restoring
-        ? restoreWorkspace(saved, { seshes, floating, web, keeper }, running)
+        ? restoreWorkspace(saved, { seshes, floating, web, keeper, splits }, running)
         : seshes.restore([], running, false),
     )
   registerIpc({
@@ -494,6 +511,7 @@ void app.whenReady().then(() => {
     settings,
     notices,
     windows,
+    splits,
     web,
     agentPages,
     agentMarkdown,

@@ -1,4 +1,6 @@
 import type { AgentRequest } from '../../shared/agent-requests'
+import { splitOf, type Split } from '../../shared/splits'
+import type { SeshDrag } from './split/drop-zones'
 import type { BookmarkSuggestion } from '../../shared/bookmarks/suggestions'
 import type { Bookmark, BookmarkDraft, BookmarkRef } from '../../shared/bookmarks/types'
 import { create } from 'zustand'
@@ -65,6 +67,15 @@ export interface AppState {
   shownSeshId: string | null
   /** The tabs (see `src/shared/tabs.ts`) that float in a window of their own. */
   floatingTabIds: string[]
+  /** The splits, as last reported by the main process. */
+  splits: Split[]
+  /** The sesh or pane being dragged to make or change a split, if any. */
+  seshDrag: SeshDrag | null
+  /** Whether the shown split is drawn tiled because the window is too narrow for its columns. */
+  splitTooNarrow: boolean
+  setSplits: (splits: Split[]) => void
+  setSeshDrag: (drag: SeshDrag | null) => void
+  setSplitTooNarrow: (tooNarrow: boolean) => void
   settings: Settings | null
   dialog: OpenDialog | null
   /** Messages from the main process not yet dismissed, oldest first. */
@@ -104,9 +115,9 @@ export interface AppState {
   /** The Active section's order while it holds still, or null when it follows activity. */
   heldActiveOrder: string[] | null
   /** What holds the Active order: the pointer over its entries, the keyboard in them, or both. */
-  activeHolds: { pointer: boolean; focus: boolean }
+  activeHolds: { pointer: boolean; focus: boolean; drag: boolean }
   /** Starts or ends one reason to hold the Active order; it holds as it is while any reason remains. */
-  holdActiveOrder: (reason: 'pointer' | 'focus', on: boolean) => void
+  holdActiveOrder: (reason: 'pointer' | 'focus' | 'drag', on: boolean) => void
   setSettings: (settings: Settings) => void
   setInstalledBrowsers: (browsers: BrowserId[]) => void
   openDialog: (dialog: OpenDialog) => void
@@ -133,10 +144,19 @@ export interface AppState {
 
 let highlightTimer: ReturnType<typeof setTimeout> | undefined
 
-export const useAppStore = create<AppState>()((set) => ({
+export const useAppStore = create<AppState>()((set, get) => ({
   seshes: [],
   shownSeshId: null,
   floatingTabIds: [],
+  splits: [],
+  seshDrag: null,
+  splitTooNarrow: false,
+  setSplits: (splits) => set({ splits }),
+  setSeshDrag: (seshDrag) => {
+    get().holdActiveOrder('drag', seshDrag !== null)
+    set({ seshDrag })
+  },
+  setSplitTooNarrow: (splitTooNarrow) => set({ splitTooNarrow }),
   settings: null,
   dialog: null,
   notices: [],
@@ -161,7 +181,7 @@ export const useAppStore = create<AppState>()((set) => ({
   showNeighbour: (step) =>
     set((state) => {
       const grouped = state.settings?.groupActiveByFolder ?? false
-      const order = activeOrder(state.seshes, state.listEntries, grouped, state.heldActiveOrder)
+      const order = activeOrder(state.seshes, state.listEntries, grouped, state.heldActiveOrder, state.splits)
       const count = order.length
       if (count === 0) return {}
       const index = state.shownSeshId === null ? -1 : order.indexOf(state.shownSeshId)
@@ -169,15 +189,15 @@ export const useAppStore = create<AppState>()((set) => ({
       return next ? { shownSeshId: next } : {}
     }),
   heldActiveOrder: null,
-  activeHolds: { pointer: false, focus: false },
+  activeHolds: { pointer: false, focus: false, drag: false },
   holdActiveOrder: (reason, on) =>
     set((state) => {
       const activeHolds = { ...state.activeHolds, [reason]: on }
-      const holding = activeHolds.pointer || activeHolds.focus
+      const holding = activeHolds.pointer || activeHolds.focus || activeHolds.drag
       const grouped = state.settings?.groupActiveByFolder ?? false
       const heldActiveOrder = !holding
         ? null
-        : (state.heldActiveOrder ?? activeOrder(state.seshes, state.listEntries, grouped, null))
+        : (state.heldActiveOrder ?? activeOrder(state.seshes, state.listEntries, grouped, null, state.splits))
       return { activeHolds, heldActiveOrder }
     }),
   setSettings: (settings) => set({ settings }),
@@ -216,8 +236,15 @@ function shownAfterChange(state: AppState, seshes: OpenSesh[]): string | null {
   const shown = state.shownSeshId
   const isShown = ({ sesh }: OpenSesh): boolean => sesh.id === shown
   if (seshes.some(isShown)) return shown
-  // Shown before and gone now, so closed: show the sesh that took its place, or the one before it.
   const closedIndex = state.seshes.findIndex(isShown)
+  // Closed while in a split: a pane that is left, so the window keeps showing the split.
+  const panes = shown === null ? undefined : splitOf(state.splits, shown)?.seshIds
+  if (closedIndex !== -1 && panes) {
+    const left = panes.filter((id) => seshes.some(({ sesh }) => sesh.id === id))
+    const pane = left[Math.min(panes.indexOf(shown ?? ''), left.length - 1)]
+    if (pane !== undefined) return pane
+  }
+  // Shown before and gone now, so closed: show the sesh that took its place, or the one before it.
   if (closedIndex !== -1) return seshes[Math.min(closedIndex, seshes.length - 1)]?.sesh.id ?? null
   // In neither list: a sesh that has just started, whose entry comes with a later change.
   return shown ?? seshes[0]?.sesh.id ?? null
@@ -229,6 +256,11 @@ export function useWebBrowser(): BrowserId {
     const chosen = state.settings?.webBrowser ?? DEFAULT_BROWSER
     return (state.installedBrowsers && effectiveBrowser(chosen, state.installedBrowsers)) ?? chosen
   })
+}
+
+/** The split the main window shows, if the shown sesh is in one. */
+export function shownSplit(state: Pick<AppState, 'splits' | 'shownSeshId'>): Split | undefined {
+  return state.shownSeshId === null ? undefined : splitOf(state.splits, state.shownSeshId)
 }
 
 /** The open sesh the main window shows, if any. */

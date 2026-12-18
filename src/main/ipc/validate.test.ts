@@ -7,6 +7,10 @@ import {
   bookmarkRef,
   MAX_URL_LENGTH,
   listIndex,
+  joinPlace,
+  rowsOfShares,
+  shares,
+  splitLayout,
   listLayoutPatch,
   markdownPath,
   settingsPatch,
@@ -140,6 +144,26 @@ describe('validate', () => {
     const bads = [{ panels: 'active' }, { panels: [{ shown: 'active' }] }, { panels: [{ panels: [1] }] }]
     for (const bad of [...bads, { panels: Array.from({ length: 11 }, () => ({ panels: [] })) }]) {
       expect(() => listLayoutPatch(bad)).toThrow(InvalidInputError)
+    }
+  })
+})
+
+describe('split input', () => {
+  it('takes the places a sesh can join at and the layouts, and nothing else', () => {
+    expect(['before', 'after', 'bottom'].map(joinPlace)).toEqual(['before', 'after', 'bottom'])
+    expect(['columns', 'tiled'].map(splitLayout)).toEqual(['columns', 'tiled'])
+    for (const bad of ['left', '', 3, null]) expect(() => joinPlace(bad)).toThrow()
+    for (const bad of ['grid', '', 3, null]) expect(() => splitLayout(bad)).toThrow()
+  })
+
+  it('takes shares that are one to six positive numbers, in one or two rows', () => {
+    expect(shares([0.5, 0.5], 'rowShares')).toEqual([0.5, 0.5])
+    expect(rowsOfShares([[0.3, 0.7], [1]], 'columnShares')).toEqual([[0.3, 0.7], [1]])
+    for (const bad of [[], [0.5, 0], [0.5, '0.5'], [1, 1, 1, 1, 1, 1, 1], [Number.NaN], 'x', null]) {
+      expect(() => shares(bad, 'rowShares')).toThrow()
+    }
+    for (const bad of [[], [[1], [1], [1]], [[0.5, -1]], [0.5, 0.5], null]) {
+      expect(() => rowsOfShares(bad, 'columnShares')).toThrow()
     }
   })
 })

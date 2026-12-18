@@ -1,4 +1,4 @@
-import { agentNeverRan, folder, hostInfo, hostTerminals, launchSesh, literal, test, expect } from './harness'
+import { agentNeverRan, folder, hostInfo, hostTerminals, isRunning, launchSesh, literal, test, expect } from './harness'
 
 test('lists the open seshes newest activity first, with no tabs along the top', async ({ sesh, dirs }) => {
   await expect(sesh.activeSection()).toContainText('No open seshes. Start one with New sesh')
@@ -295,11 +295,14 @@ test('closing sesh and stopping the seshes stops them, and they come back resume
   await sesh.enter('keep this')
   await sesh.waitForScreen(seshId, 'You said: keep this')
   const conversationId = sesh.record(seshId)?.conversationId ?? 'missing'
+  const host = hostInfo(dirs)?.pid ?? 0
   await sesh.closeMainWindow()
   await sesh.clickToQuit(
     sesh.page.getByRole('dialog', { name: '1 sesh is still running' }).getByRole('button', { name: 'Stop them' }),
   )
   await expect.poll(() => hostInfo(dirs)).toBeUndefined()
+  // The host's process ends with it, and does not stay for seconds holding its folder.
+  await expect.poll(() => isRunning(host), { timeout: 2000 }).toBe(false)
 
   const next = await launchSesh(dirs)
   await expect(next.activeEntry(seshId)).toHaveAttribute('data-state', 'running')

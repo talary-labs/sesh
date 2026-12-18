@@ -15,6 +15,7 @@ import {
   readHostInfo,
   writeHostInfo,
 } from './host-files'
+import { endHost } from './end-host'
 import { HostSeshes, MissedNotifications } from './host-seshes'
 import { HostServer } from './host-server'
 import { HostTerminals } from './host-terminals'
@@ -59,8 +60,13 @@ function logTo(file: string): void {
 }
 
 function quit(): never {
-  if (appMode) exitAppMode()
-  process.exit(0)
+  return endHost({
+    appMode,
+    platform: process.platform,
+    terminate: () => process.kill(process.pid),
+    exitApp: exitAppMode,
+    exit: () => process.exit(0),
+  })
 }
 
 async function main(userData: string): Promise<void> {

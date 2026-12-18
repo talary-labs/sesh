@@ -518,12 +518,15 @@ The owner's requests while using sesh day to day, newest last. Each is discussed
 54. **The repo is public** (2026-12-18; no behaviour, so no OpenSpec change). Security and contribution pages, a pull
     request template, commits under a no-reply address, and the owner's working notes and review pictures kept out
     of the repo.
-55. **The old host stays for about 5 s after Stop them** (2026-12-18, to do; seen in the tests, cause not found). When
-    the owner closes sesh and chooses Stop them, the host says it has stopped, but its process sometimes stays for
-    about 5 s and holds its folder. Seen in `active-seshes.spec.ts` "closing sesh and stopping the seshes stops
-    them": the test's folders cannot be removed until that process ends, so the test takes 7 to 9 s in place of 4 s.
-    It happened in 1 run in 5 of that test alone, and in most full runs. A sesh started again in that time gets a new
-    host, so the owner sees nothing wrong.
+55. **The old host stays for about 5 s after Stop them** (2026-12-18, fixed in `host-ends-at-once`; no OpenSpec
+    change, as nothing a user is promised changes). When the owner closed sesh and chose Stop them, or quit from the
+    tray, the host said it had stopped, but about every second time its process stayed for 5 s and held its folder.
+    Cause: on Windows the host is an Electron app, and Electron's exit failed while a terminal the host ran was still
+    open (the host ends the agents' processes itself and leaves the terminals, as closing each takes 2 s). Windows
+    then kept the process to report the failure, which also left an error in the Windows event log each time. Not
+    seen by the owner: a sesh started in those seconds got a new host. The host now ends its own process at once on
+    Windows, after its own tidying up. In the sandbox it stayed 5 times in 10 before and 0 times in 16 after, and
+    `active-seshes.spec.ts` "closing sesh and stopping the seshes stops them" now checks that the process is gone.
 
 55. **What's new: the release notes inside sesh** (2026-12-18, built on the branch `change/whats-new`). The owner
     wants the release notes, which are pages of pictures in the repo, shown in sesh: a dialog opened from Help with

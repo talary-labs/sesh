@@ -51,10 +51,14 @@ test('a wait the agent declares keeps a chosen sesh awake and shows, until the a
 
   // The agent is free with nothing running, so only the wait keeps the PC awake.
   const declared = await sesh.agentRuns(a, 'sesh-wait 90m "CI run on GitHub"')
-  expect(declared).toMatch(/waiting for CI run on GitHub until \d\d:\d\d \(90 minutes from now\)/)
+  // After 22:30 the wait ends on the next day, and sesh then names the day too.
+  expect(declared).toMatch(/waiting for CI run on GitHub until (\d+ \w+ )?\d\d:\d\d \(90 minutes from now\)/)
   expect(declared).toContain('The PC stays awake until then.')
   await expect(entry).toHaveAttribute('data-activity', 'background')
-  await expect(entry).toHaveAttribute('title', /Claude is free\. Waiting for CI run on GitHub until \d\d:\d\d/)
+  await expect(entry).toHaveAttribute(
+    'title',
+    /Claude is free\. Waiting for CI run on GitHub until (\d+ \w+ )?\d\d:\d\d/,
+  )
   await expect(entry.locator('[data-background-count]')).toHaveText('1')
   await expect.poll(() => hostKeepsAwake(dirs)).toBe(true)
 
@@ -69,7 +73,7 @@ test('a wait the agent declares keeps a chosen sesh awake and shows, until the a
   await expect.poll(() => hostKeepsAwake(dirs)).toBe(true)
   await entry.locator('[data-background-count]').hover()
   const line = sesh.page.locator('[data-background-list]:visible [data-background-wait]')
-  await expect(line).toContainText(/Waiting for deploy until \d\d:\d\d/)
+  await expect(line).toContainText(/Waiting for deploy until (\d+ \w+ )?\d\d:\d\d/)
   await line.locator('[data-end-wait]').click()
   await expect(entry).not.toHaveAttribute('data-activity')
   await expect.poll(() => hostKeepsAwake(dirs)).toBe(false)

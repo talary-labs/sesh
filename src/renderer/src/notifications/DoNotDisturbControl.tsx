@@ -102,7 +102,7 @@ export function DoNotDisturbControl({ seshId, period, last, coveredByAll = false
         tooltip={tooltip}
         onClick={() => (on ? turnDoNotDisturbOff(target) : turnDoNotDisturbOn(target, null))}
       >
-        {seshId === undefined && <span>Do not disturb</span>}
+        {seshId === undefined && on && <span>Do not disturb</span>}
         {text && (
           <span className={styles.left} data-time-left>
             {text}

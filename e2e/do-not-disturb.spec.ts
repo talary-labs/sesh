@@ -45,11 +45,13 @@ test("Do not disturb holds notifications back and opens the agent's pages and fi
   writeFileSync(path.join(work, 'plan.md'), '# Plan\n')
   const a = await sesh.startSesh(work)
   const all = sesh.doNotDisturb('all')
-  await expect(all.button).toHaveText('Do not disturb')
+  await expect(all.button).toHaveText('')
   await expect(all.button).toHaveAttribute('title', /^Do not disturb for all seshes, until I turn it off: no desktop/)
+  await sesh.header().screenshot({ path: test.info().outputPath('button-off.png') })
   await all.button.click()
   await expect(all.control).toHaveAttribute('data-on', 'true')
   await expect(all.button).toHaveText('Do not disturbOn')
+  await sesh.header().screenshot({ path: test.info().outputPath('button-on.png') })
 
   const page = await sesh.agentRuns(a, 'sesh-open https://release.example.com/watch')
   expect(page).toContain('in the background')
@@ -107,7 +109,7 @@ test('a timed Do not disturb ends by itself and lists what arrived', async ({ di
   await expect(entries).toHaveCount(1)
   await expect(entries).toContainText('Done meanwhile.')
   await expect(all.control).toHaveAttribute('data-on', 'false')
-  await expect(all.button).toHaveText('Do not disturb')
+  await expect(all.button).toHaveText('')
   expect(await toasts(sesh)).toEqual([
     {
       index: 0,

@@ -21,7 +21,8 @@
 // /stream <lines> <ms between lines>, /link, /named-link (a link shown as other text), /run <bash command line> (run
 // as Claude Code's Bash tool would, printing its output and exit code), /hook <event> [JSON fields] (runs that
 // event's hooks), /later <ms> <line> (answers the line that much later, as if typed then), /background (starts a
-// shell that keeps running, as a background command does), /background-end (ends it), /exit [after seconds], /crash.
+// shell that keeps running, as a background command does), /background-end (ends it), /screen <file> (clears the
+// screen and shows the file's text in its place, with no prompt after it), /exit [after seconds], /crash.
 
 import { execFileSync, spawn, spawnSync } from 'node:child_process'
 import { randomUUID } from 'node:crypto'
@@ -244,6 +245,9 @@ ${run.stdout}${run.stderr}exit ${run.status}`)
       backgroundShell = undefined
       print('\nbackground ended')
       break
+    case '/screen':
+      print(`\x1b[2J\x1b[3J\x1b[H${readFileSync(argument, 'utf8').trimEnd()}`)
+      return
     case '/link':
       print('\nSee https://example.com/docs for more')
       break

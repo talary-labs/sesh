@@ -4,6 +4,10 @@ A desktop home for AI agent sessions. You start a session around one task, in wh
 it in view with its terminals, web pages and Markdown files, keeps it running when you close the app, and brings it
 back after a reboot. Claude Code runs each session.
 
+![The sesh window: a list of open seshes on the left, and the shown sesh's conversation and tabs on the right](docs/images/main-window.png)
+
+Five seshes in three folders: one working, one with background work, one asking a question and one finished.
+
 The session is the thing you see and work with. A folder is just where a session runs, and git is something a session
 does when its task needs it.
 

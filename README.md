@@ -86,6 +86,12 @@ Linux needs a C++ toolchain and one more step after `npm install`; see [docs/dev
 - `openspec/specs`: what sesh must do, as requirements with scenarios.
 - [CLAUDE.md](CLAUDE.md): how changes are delivered.
 
+## Support
+
+sesh is a personal tool, maintained in spare time, with no promise of support or fixed dates. Bugs and ideas are
+welcome as issues; see [CONTRIBUTING.md](CONTRIBUTING.md). Report a security problem in private; see
+[SECURITY.md](SECURITY.md).
+
 ## License
 
 [MIT](LICENSE).

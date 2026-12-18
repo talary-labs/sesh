@@ -43,6 +43,9 @@ const KINDS = new Map<string, BackgroundTask['counted']>([
 
 const RUNNING = new Set(['running', 'pending'])
 
+/** Tasks that only wait for news, such as the watch on an artifact page: listed, never counted as running. */
+const WATCH = /^live updates for /i
+
 /** How many launches and starts are kept: enough for any turn, small enough to forget old ones. */
 const KEPT = 50
 
@@ -88,7 +91,7 @@ function timeOf(record: Record<string, unknown>, now: number): number {
 function isBackgroundLaunch(record: Record<string, unknown>): boolean {
   return (
     (record.tool_name === 'Agent' || record.tool_name === 'Task') &&
-    record.background === true &&
+    (record.background === true || typeof record.agent_name === 'string') &&
     typeof record.description === 'string'
   )
 }
@@ -132,7 +135,7 @@ function tasksIn(list: unknown[], state: BackgroundTasks, now: number): Backgrou
       counted,
       description: text,
       startedAt: known?.startedAt ?? state.starts.get(id) ?? launch?.at ?? now,
-      idle: name !== undefined && state.idleNames.has(name),
+      idle: (counted === 'other' && WATCH.test(text)) || (name !== undefined && state.idleNames.has(name)),
       ...(name ? { name } : {}),
     })
   }
@@ -148,7 +151,7 @@ export function backgroundWork(state: BackgroundTasks, liveShells?: number): Bac
   return {
     agents: state.tasks.filter((task) => task.counted === 'agent' && !task.idle).length,
     commands: liveShells === undefined ? commands : Math.min(commands, liveShells),
-    other: listed(state, 'other').length,
+    other: state.tasks.filter((task) => task.counted === 'other' && !task.idle).length,
     items: state.tasks.filter((task) => task.counted !== 'command').map(({ counted: _counted, ...item }) => item),
   }
 }

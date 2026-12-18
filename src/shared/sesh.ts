@@ -99,7 +99,7 @@ export interface BackgroundItem {
   description: string
   /** When it started, in milliseconds since 1970, as near as sesh knows. */
   startedAt: number
-  /** Whether it is a helper waiting for work, which is not counted as running. */
+  /** Whether it is a helper waiting for work, or a watch, neither of which is counted as running. */
   idle: boolean
 }
 

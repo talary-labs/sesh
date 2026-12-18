@@ -178,7 +178,9 @@ function BackgroundList({ id, background, seshId, place, onPointerEnter, onPoint
           </span>
           <span className={styles.name}>{item.name ?? (item.kind === 'agent' ? 'Helper' : 'Task')}</span>
           <span className={styles.description}>{item.description}</span>
-          <span className={styles.time}>{item.idle ? 'idle' : durationText(now - item.startedAt)}</span>
+          <span className={styles.time}>
+            {item.idle ? (item.kind === 'agent' ? 'idle' : 'watching') : durationText(now - item.startedAt)}
+          </span>
         </div>
       ))}
       {shells > 0 && (

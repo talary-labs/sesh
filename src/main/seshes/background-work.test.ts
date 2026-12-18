@@ -1,6 +1,12 @@
 import { describe, expect, it } from 'vitest'
 import type { AgentEvent } from './agent-activity'
-import { backgroundAfter, backgroundWork, NO_BACKGROUND_TASKS, type BackgroundTasks } from './background-work'
+import {
+  backgroundAfter,
+  backgroundWork,
+  NO_BACKGROUND_TASKS,
+  stillInBackground,
+  type BackgroundTasks,
+} from './background-work'
 
 function event(record: Record<string, unknown>): AgentEvent {
   return { name: String(record.hook_event_name), record }
@@ -79,6 +85,32 @@ describe('background work', () => {
     expect(backgroundWork(later).items[0]?.startedAt).toBe(4000)
   })
 
+  it('knows a named helper by its name when the launch does not say it runs in the background', () => {
+    const launch = {
+      hook_event_name: 'PreToolUse',
+      tool_name: 'Agent',
+      description: 'Build the host',
+      agent_name: 'host',
+    }
+    const teammate = { id: 't1', type: 'teammate', status: 'running', description: 'Build the host' }
+    const idle = after(launch, stop([teammate]), { hook_event_name: 'TeammateIdle', teammate_name: 'host' })
+    expect(backgroundWork(idle)).toMatchObject({ agents: 0, items: [{ name: 'host', idle: true }] })
+  })
+
+  it('lists a watch without counting it', () => {
+    const watch = { id: 'm1', type: 'monitor', status: 'running', description: 'live updates for artifact https://x' }
+    const tail = { id: 'm2', type: 'monitor', status: 'running', description: 'Build log' }
+    const work = backgroundWork(after(stop([watch, tail])))
+    expect(work).toMatchObject({
+      other: 1,
+      items: [
+        { id: 'm1', idle: true },
+        { id: 'm2', idle: false },
+      ],
+    })
+    expect(stillInBackground(false, event(stop([watch])))).toBe(false)
+  })
+
   it('shows an idle helper as idle and does not count it, until it works again', () => {
     const launch = {
       hook_event_name: 'PreToolUse',
@@ -130,9 +162,9 @@ describe('background work', () => {
     expect(backgroundWork(state).items.map((item) => item.startedAt)).toEqual([100_000, 200_000])
   })
 
-  it('does not take a helper asked for in the foreground as a launch', () => {
+  it('does not take a helper with no name, asked for in the foreground, as a launch', () => {
     const state = after(
-      { hook_event_name: 'PreToolUse', tool_name: 'Agent', description: 'Search', agent_name: 'finder' },
+      { hook_event_name: 'PreToolUse', tool_name: 'Agent', description: 'Search' },
       stop([{ id: 'a1', type: 'subagent', status: 'running', description: 'Search' }]),
     )
     expect(backgroundWork(state).items[0]).toMatchObject({ startedAt: 2000 })

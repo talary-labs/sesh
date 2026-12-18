@@ -433,6 +433,27 @@ The owner's requests while using sesh day to day, newest last. Each is discussed
       extension), the page waits as a question in its sesh instead of opening.
     - Not done: a schedule, turning it on when a screen share starts, and following Windows' own Do not disturb.
 
+52. **A Pages panel: bookmarks, favourites and most visited pages in one place** (2026-12-18, to do, after split
+    view). The owner has 4 bookmarks and still searches in the browser: the search box is hidden in a sesh's "+" menu.
+    - A "Bookmarks" button in the top bar, with a shortcut, opens a panel with a search box at the top. It closes on
+      a click outside it or Esc. The list search stays a filter for seshes.
+    - Before a word is typed it lists the bookmarks, the most visited pages from the browser's history (all browsing
+      in the browser sesh opens pages in, not only pages opened by sesh), and the favourites.
+    - One search over all three, by name and by address, most visited first.
+    - A page from the history that is not a bookmark has a "+" that saves it as a bookmark.
+    - With no sesh shown, a page opens in the browser, outside sesh.
+    - Privacy: the history is read on this computer and never changed or sent; an address that looks like it holds
+      a secret is not shown; a setting turns the history part off; the agent sees the history only when the owner
+      allows it in Settings (off at first).
+    - Not wanted: reading other browsers than the one sesh opens pages in.
+    - To prove first: reading the history while the browser runs.
+53. **Only real work is counted as background work** (2026-12-18, done in `background-count-real-work`). A helper
+    the agent named showed as working while it waited for work, and a watch on a page counted for days. Both are
+    listed ("idle", "watching") and no longer counted, so neither keeps the PC awake.
+54. **The repo is public** (2026-12-18; no behaviour, so no OpenSpec change). Security and contribution pages, a pull
+    request template, commits under a no-reply address, and the owner's working notes and review pictures kept out
+    of the repo.
+
 ## Ideas, not planned yet
 
 - **A slower close test** (2026-11-17). `active-seshes.spec.ts` "closing sesh and stopping the seshes" went from 3.5 s

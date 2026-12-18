@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import type { Win32 } from './win32'
+import { SW_MINIMIZE, SW_SHOWMINNOACTIVE, type Win32 } from './win32'
 import { Win32BrowserWindowControl } from './win32-browser-window-control'
 import { parseNames, type TabStrip } from './win32-tab-strip'
 
@@ -52,6 +52,23 @@ describe('Win32BrowserWindowControl listing', () => {
       [3n, 'brave', false],
       [4n, 'vivaldi', false],
       [5n, 'opera', false],
+    ])
+  })
+})
+
+describe('Win32BrowserWindowControl stepping back', () => {
+  it('minimises without activating, and hands the keyboard on when the window has it', () => {
+    const shown: [bigint, number][] = []
+    const api = {
+      foregroundWindow: () => 2n,
+      showWindow: (hwnd: bigint, command: number) => shown.push([hwnd, command]) > 0,
+    } as Partial<Win32> as Win32
+    const windows = new Win32BrowserWindowControl(() => api)
+    windows.stepBack({ handle: 1n, pid: 10 })
+    windows.stepBack({ handle: 2n, pid: 10 })
+    expect(shown).toEqual([
+      [1n, SW_SHOWMINNOACTIVE],
+      [2n, SW_MINIMIZE],
     ])
   })
 })

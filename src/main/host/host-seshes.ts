@@ -146,7 +146,6 @@ export function seshFor(sesh: HostSesh): Sesh {
     lastActiveAt: '',
     open: true,
     ...(sesh.colour !== undefined ? { colour: sesh.colour } : {}),
-    muted: sesh.muted,
   }
 }
 

@@ -19,6 +19,7 @@ import {
   SWP_NOMOVE,
   SWP_NOSIZE,
   SWP_NOZORDER,
+  SW_MINIMIZE,
   SW_RESTORE,
   SW_SHOWMINNOACTIVE,
   SW_SHOWNOACTIVATE,
@@ -81,7 +82,9 @@ export class Win32BrowserWindowControl implements BrowserWindowControl {
   }
 
   stepBack({ handle }: BrowserWindowRef): void {
-    this.api().showWindow(handle, SW_SHOWMINNOACTIVE)
+    const w = this.api()
+    // Minimising the window with the keyboard the plain way hands the keyboard to the window below it.
+    w.showWindow(handle, w.foregroundWindow() === handle ? SW_MINIMIZE : SW_SHOWMINNOACTIVE)
   }
 
   raise({ handle }: BrowserWindowRef, below?: bigint): void {

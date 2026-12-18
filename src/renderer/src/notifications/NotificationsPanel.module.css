@@ -133,11 +133,9 @@
   color: var(--text-muted);
 }
 
-.quiet {
-  display: flex;
-  align-items: center;
-  gap: 6px;
-  cursor: pointer;
+.intro {
+  margin: 0 0 8px;
+  color: var(--text-muted);
 }
 
 .spacer {

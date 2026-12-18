@@ -75,11 +75,13 @@ export function AgentRequestsBar({ requests, shownTabId }: AgentRequestsBarProps
             )}
             <Button
               icon={page ? Globe : FileText}
-              label="Open in sesh"
+              label={request.outside ? 'Open' : 'Open in sesh'}
               tooltip={
-                page
-                  ? `Open this page in a new ${BROWSERS[request.browser ?? usual].name} window of this sesh`
-                  : `Show ${request.target} formatted, as a tab of this sesh`
+                request.outside
+                  ? `Open this ${page ? 'page in the browser' : 'file with its program'}, outside sesh, as your settings say. It waited because Do not disturb was on`
+                  : page
+                    ? `Open this page in a new ${BROWSERS[request.browser ?? usual].name} window of this sesh`
+                    : `Show ${request.target} formatted, as a tab of this sesh`
               }
               onClick={() => void open(request.id)}
             />

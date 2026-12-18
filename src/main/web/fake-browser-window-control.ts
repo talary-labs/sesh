@@ -175,6 +175,7 @@ export class FakeBrowserWindowControl implements BrowserWindowControl {
     this.calls.push(['stepBack', handle])
     const window = this.find(handle)
     if (window) window.minimised = true
+    if (this.foregroundHandle === handle) this.foregroundHandle = undefined
     this.persist()
   }
 

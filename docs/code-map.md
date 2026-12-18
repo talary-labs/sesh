@@ -53,7 +53,7 @@ uses (a **sesh** is one task's session; its **conversation** is the Claude Code 
 | Markdown files | `src/main/markdown` | `src/renderer/src/markdown` | `src/shared/markdown.ts` |
 | Floating windows | `src/main/windows` | `src/renderer/src/floating` | `src/shared/floating.ts` |
 | Bookmarks | `src/main/bookmarks` | `src/renderer/src/bookmarks` | `src/shared/bookmarks` |
-| Notifications | `src/main/notifications` | `src/renderer/src/notifications` | `src/shared/notifications.ts` |
+| Notifications and Do not disturb | `src/main/notifications` (`do-not-disturb.ts` turns it on and off, ends a timed one and says what arrived) | `src/renderer/src/notifications` | `src/shared/notifications.ts`, `do-not-disturb.ts` |
 | The session list (panels, search, hiding) | `src/main/list` | `src/renderer/src/list` | `src/shared/sesh-list.ts`, `list-panels.ts` |
 | Pinned folders and conversations | `src/main/pins` | `src/renderer/src/list` (pin views and actions) | `src/shared/pins.ts`, `folders.ts` |
 | Restore after a restart | `src/main/restore` | | |

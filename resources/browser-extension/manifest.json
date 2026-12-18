@@ -1,7 +1,7 @@
 {
   "manifest_version": 3,
   "name": "sesh tabs",
-  "version": "0.3.1",
+  "version": "0.4.0",
   "description": "Keeps each sesh's pages in a tab group named after it, and shows sesh those tabs (their addresses and titles, never page contents), so sesh can list, select and close them.",
   "key": "MIIBIjANBgkqhkiG9w0BAQEFAAOCAQ8AMIIBCgKCAQEAyjiQw/VNybh2i0NGiRKW53bzLMLdYdnVGiDolBvQ7VYCSIVWUluAgN/reuRTHRpQbagOt62RUC8bRnUYiV4Qkq6aiZ9e0fb9V8sa1uE9A/J9sN8U2Atw+8Tci85n7YZ6GiMrd6j8HxRqZvXu4m+aaeS8WRW4Ktyv3Rnl/dKo7cZRvQn2nmE9xtXxYyZYwBKISpaQuzzbMEvNYCZOEBP7LW+Sva4Tgsek3yxnZueMb0BKWNWSkL4oz/nKJWubphtbvoN18xSsV+g34J7AbtBsq4TyXiqKmmB5fDejIQXU+7FwuBPe7v4BIP567fiQ4AK1hlAiQNn9xKDLPhKKEo71VwIDAQAB",
   "permissions": ["tabs", "tabGroups", "nativeMessaging", "storage", "contextMenus", "sessions"],

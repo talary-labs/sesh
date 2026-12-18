@@ -14,7 +14,7 @@ import type {
 /** What sesh asked the extension stood in for here. */
 export type SentRequest =
   | ['show' | 'close', windowKey: string, tabId: number]
-  | ['open', url: string, place: OpenPlace]
+  | ['open', url: string, place: OpenPlace, background?: true]
   | ['update-group', groupKey: string, title: string, color: GroupColour]
   | ['collapse', groupKey: string, collapsed: boolean]
   | ['group-tab', windowKey: string, tabId: number, place: GroupPlace]
@@ -42,6 +42,13 @@ export class FakeBrowserTabs extends EventEmitter<BrowserTabsEvents> implements 
     return [...new Set(this.reported.map(({ browser }) => browser))]
   }
 
+  /** Whether the extension is one that opens pages in the background, as each unit test sets it. */
+  backgroundOpens = true
+
+  opensInBackground(): boolean {
+    return this.reported.length > 0 && this.backgroundOpens
+  }
+
   windows(): ReportedWindow[] {
     return this.reported
   }
@@ -66,8 +73,8 @@ export class FakeBrowserTabs extends EventEmitter<BrowserTabsEvents> implements 
     this.sent.push(['close', windowKey, tabId])
   }
 
-  open(url: string, place: OpenPlace): Promise<OpenedTab | OpenFailure> {
-    this.sent.push(['open', url, place])
+  open(url: string, place: OpenPlace, background = false): Promise<OpenedTab | OpenFailure> {
+    this.sent.push(background ? ['open', url, place, true] : ['open', url, place])
     this.onOpen?.()
     const opened = this.nextOpen
     if (this.laterOpens.length > 0) this.nextOpen = this.laterOpens.shift()

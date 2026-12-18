@@ -88,7 +88,10 @@ async function report() {
   }
 }
 
-/** Opens a page as the last tab of a group, or in a new window in a new group, and tells sesh where. */
+/**
+ * Opens a page as the last tab of a group, or in a new window in a new group, and tells sesh where. In the background
+ * when asked: the tab is not selected, a new window is minimised, and nothing takes the keyboard.
+ */
 async function open(request) {
   const key = opens.start(request.requestId)
   try {
@@ -98,11 +101,13 @@ async function open(request) {
     if (request.groupId !== undefined) {
       groupId = request.groupId
       windowId = (await chrome.tabGroups.get(groupId)).windowId
-      tabId = (await chrome.tabs.create({ windowId, url: request.url, active: true })).id
+      tabId = (await chrome.tabs.create({ windowId, url: request.url, active: !request.background })).id
       await chrome.tabs.group({ groupId, tabIds: [tabId] })
-      await chrome.windows.update(windowId, { focused: true })
+      if (!request.background) await chrome.windows.update(windowId, { focused: true })
     } else {
-      const window = await chrome.windows.create({ url: request.url, focused: true })
+      const window = await chrome.windows.create(
+        request.background ? { url: request.url, state: 'minimized' } : { url: request.url, focused: true },
+      )
       windowId = window.id
       tabId = window.tabs[0].id
       groupId = await chrome.tabs.group({ tabIds: [tabId], createProperties: { windowId } })

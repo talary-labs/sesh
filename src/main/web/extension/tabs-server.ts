@@ -5,6 +5,7 @@ import { createServer, type Server, type Socket } from 'node:net'
 import { BROWSERS } from '../../../shared/browsers'
 import { isRecord } from '../../persistence/json-file'
 import {
+  BACKGROUND_OPEN_VERSION,
   FrameReader,
   frame,
   parseExtensionMessage,
@@ -63,6 +64,8 @@ export interface BrowserTabsEvents {
 export interface BrowserTabs {
   /** The browsers the extension is connected in, and has reported, now. */
   connectedBrowsers(): ExtensionBrowser[]
+  /** Whether every extension connected in `browser` opens a page in the background when asked. */
+  opensInBackground(browser: ExtensionBrowser): boolean
   /** Every window the connected extensions report. */
   windows(): ReportedWindow[]
   /** The extension instances whose last report left out something it could not read. */
@@ -71,9 +74,9 @@ export interface BrowserTabs {
   closeTab(windowKey: string, tabId: number): void
   /**
    * Opens a page through the extension; resolves to why not when it could not. An open given up on is taken back: the
-   * extension closes what it opens late.
+   * extension closes what it opens late. With `background` the page is not selected and its window not brought forward.
    */
-  open(url: string, place: OpenPlace): Promise<OpenedTab | OpenFailure>
+  open(url: string, place: OpenPlace, background?: boolean): Promise<OpenedTab | OpenFailure>
   updateGroup(groupKey: string, title: string, color: GroupColour): void
   collapseGroup(groupKey: string, collapsed: boolean): void
   /** Puts a tab in a group of its window; resolves to the group's key, or undefined when it could not. */
@@ -115,6 +118,8 @@ interface Connection {
   socket: Socket
   browser?: ExtensionBrowser
   instance?: string
+  /** The version of the messages it speaks, as it said. */
+  version?: number
   /** Its windows as last reported; undefined until its first report. */
   windows?: ExtensionWindow[]
   /** How many windows, tabs and groups its last report held that could not be read. */
@@ -168,6 +173,11 @@ export class TabsServer extends EventEmitter<BrowserTabsEvents> implements Brows
     return [...new Set(this.ready().map(({ browser }) => browser))]
   }
 
+  opensInBackground(browser: ExtensionBrowser): boolean {
+    const connections = this.ready().filter((connection) => connection.browser === browser)
+    return connections.length > 0 && connections.every(({ version }) => (version ?? 0) >= BACKGROUND_OPEN_VERSION)
+  }
+
   incomplete(): Set<string> {
     return new Set(this.ready().flatMap(({ instance, skipped }) => (skipped ? [instance] : [])))
   }
@@ -188,7 +198,7 @@ export class TabsServer extends EventEmitter<BrowserTabsEvents> implements Brows
     if (found?.window.tabs.some(({ id }) => id === tabId)) send(found.connection, { type: 'close-tab', tabId })
   }
 
-  async open(url: string, place: OpenPlace): Promise<OpenedTab | OpenFailure> {
+  async open(url: string, place: OpenPlace, background = false): Promise<OpenedTab | OpenFailure> {
     const target = 'groupKey' in place ? this.holdingGroup(place.groupKey) : this.newest(place.browser)
     if (!target?.instance) {
       return {
@@ -196,12 +206,13 @@ export class TabsServer extends EventEmitter<BrowserTabsEvents> implements Brows
       }
     }
     const { instance } = target
+    const quietly = background ? { background: true as const } : {}
     const answer = await this.ask(
       target,
       (requestId) =>
         'groupKey' in place
-          ? { type: 'open', requestId, url, groupId: splitKey(place.groupKey).id }
-          : { type: 'open', requestId, url, group: place.group },
+          ? { type: 'open', requestId, url, groupId: splitKey(place.groupKey).id, ...quietly }
+          : { type: 'open', requestId, url, group: place.group, ...quietly },
       // The page may still open; the extension then closes it, as sesh opens it another way instead.
       (requestId) => ({ type: 'cancel-open', requestId }),
     )
@@ -323,6 +334,7 @@ export class TabsServer extends EventEmitter<BrowserTabsEvents> implements Brows
     switch (message.type) {
       case 'hello':
         connection.browser = message.browser
+        connection.version = message.version
         connection.instance = message.instance
         send(connection, { type: 'seshes', seshes: this.seshes })
         break

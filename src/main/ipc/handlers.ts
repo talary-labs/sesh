@@ -18,6 +18,8 @@ import type { BookmarkStore } from '../bookmarks/bookmark-store'
 import type { BookmarkSuggestions } from '../bookmarks/bookmark-suggestions'
 import type { Bookmarks } from '../bookmarks/bookmarks'
 import type { MarkdownFiles } from '../markdown/markdown-files'
+import type { DoNotDisturbScope } from '../../shared/do-not-disturb'
+import type { DoNotDisturbService } from '../notifications/do-not-disturb'
 import type { NotificationHistory } from '../notifications/notification-history'
 import type { FakeToasts } from '../notifications/toasts'
 import type { CloseAnswer, InvokeChannel, InvokeResult, SendChannels, TerminalMenuChoice } from '../../shared/ipc'
@@ -48,6 +50,7 @@ import {
   bookmarkTags,
   bool,
   closeAnswer,
+  doNotDisturbDuration,
   suggestionAnswer,
   listIndex,
   listLayoutPatch,
@@ -77,6 +80,7 @@ export interface IpcServices {
   bookmarkStore: BookmarkStore
   bookmarkSuggestions: BookmarkSuggestions
   notifications: NotificationHistory
+  doNotDisturb: DoNotDisturbService
   /** The toasts in memory, only with `SESH_FAKE_NOTIFICATIONS=1`. */
   fakeToasts?: FakeToasts
   /** The browsers in memory, only with `SESH_FAKE_EDGE=1`. */
@@ -167,6 +171,7 @@ function invokeHandlers({
   bookmarkStore,
   bookmarkSuggestions,
   notifications,
+  doNotDisturb,
   fakeToasts,
   fakeEdge,
   openedOutside,
@@ -199,6 +204,9 @@ function invokeHandlers({
     return seshId
   }
 
+  const doNotDisturbScope = (seshId: unknown): DoNotDisturbScope =>
+    seshId === null ? { all: true } : { seshId: knownSeshId(seshId) }
+
   /** The fake browser window of a web window. Refused unless the browsers run in memory. */
   const fakeBrowserWindow = (windowId: unknown): { edge: FakeBrowserWindowControl; handle: bigint } => {
     if (!fakeEdge) throw new InvalidInputError('only with SESH_FAKE_EDGE=1')
@@ -217,7 +225,6 @@ function invokeHandlers({
       seshes.adopt(text(conversationId, 'conversationId', MAX_ID_LENGTH), bool(force, 'force')),
     'seshes:focus': (_event, seshId, takeKeyboard) =>
       windows.bringForward(openSeshId(seshId), { takeKeyboard: bool(takeKeyboard, 'takeKeyboard') }),
-    'seshes:set-muted': (_event, seshId, muted) => seshes.setMuted(knownSeshId(seshId), bool(muted, 'muted')),
     'seshes:set-keep-awake': (_event, seshId, keepAwake) =>
       seshes.setKeepAwake(knownSeshId(seshId), bool(keepAwake, 'keepAwake')),
     'seshes:end-wait': (_event, seshId) => {
@@ -364,6 +371,11 @@ function invokeHandlers({
       bookmarkSuggestions.answer(text(id, 'id', MAX_ID_LENGTH), suggestionAnswer(answer)) ?? null,
     'bookmarks:pick-folder': (event) => pickFolder(event, 'Choose a folder this bookmark belongs to', 'Choose'),
     'tag:state': (_event, windowId) => web.tagState(text(windowId, 'windowId', MAX_ID_LENGTH)) ?? null,
+    'do-not-disturb:state': () => doNotDisturb.state(),
+    'do-not-disturb:turn-on': (_event, seshId, duration) =>
+      doNotDisturb.turnOn(doNotDisturbScope(seshId), duration === null ? undefined : doNotDisturbDuration(duration)),
+    'do-not-disturb:turn-off': (_event, seshId) => doNotDisturb.turnOff(doNotDisturbScope(seshId)),
+    'do-not-disturb:take-ended': () => doNotDisturb.takeEnded() ?? null,
     'notifications:list': () => notifications.list(),
     'notifications:mark-read': (_event, id) => notifications.markRead(text(id, 'id', MAX_ID_LENGTH)),
     'notifications:mark-done': (_event, id) => notifications.markDone(text(id, 'id', MAX_ID_LENGTH)),

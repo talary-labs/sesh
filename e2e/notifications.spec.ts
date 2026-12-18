@@ -62,25 +62,26 @@ test('a finished turn in another sesh is notified, listed and one click away', a
   await expect(notificationsButton(sesh)).toHaveAttribute('data-unread', '0')
 })
 
-test('mute and quiet mode keep the desktop quiet, and the history outlives a restart', async ({ sesh, dirs }) => {
+test('Do not disturb for a sesh and for all seshes keeps the desktop quiet, and the history outlives a restart', async ({
+  sesh,
+  dirs,
+}) => {
   const a = await sesh.startSesh(folder(dirs, 'alpha'))
-  const muteButton = sesh.header().getByRole('button', { name: /^Mute this sesh/ })
-  await muteButton.click()
-  await expect(sesh.header().locator('[data-muted="true"]')).toBeVisible()
+  await sesh.doNotDisturb('sesh').button.click()
+  await expect(sesh.doNotDisturb('sesh').control).toHaveAttribute('data-on', 'true')
   const b = await sesh.startSesh(folder(dirs, 'beta'))
+  await expect(sesh.doNotDisturb('sesh').control).toHaveAttribute('data-on', 'false')
 
   finishTurn(sesh, a, 'Muted turn.')
   await expect(notificationsButton(sesh)).toHaveAttribute('data-unread', '1')
   expect(await toasts(sesh)).toEqual([])
 
-  await notificationsButton(sesh).click()
-  await panel(sesh).getByRole('checkbox', { name: 'Quiet mode' }).check()
-  await panel(sesh).getByRole('button', { name: 'Close', exact: true }).click()
+  await sesh.doNotDisturb('all').button.click()
+  await expect(sesh.doNotDisturb('all').control).toHaveAttribute('data-on', 'true')
   await sesh.activeEntry(a).click()
-  await sesh
-    .header()
-    .getByRole('button', { name: /^Notifications for this sesh are muted/ })
-    .click()
+  await expect(sesh.doNotDisturb('sesh').control).toHaveAttribute('data-covered', 'true')
+  await sesh.doNotDisturb('sesh').button.click()
+  await expect(sesh.doNotDisturb('sesh').control).toHaveAttribute('data-on', 'false')
   await sesh.activeEntry(b).click()
   finishTurn(sesh, a, 'Quiet turn.')
   await expect(notificationsButton(sesh)).toHaveAttribute('data-unread', '1')
@@ -106,7 +107,8 @@ test('mute and quiet mode keep the desktop quiet, and the history outlives a res
   await expect(thisSeshOnly(again)).toHaveAttribute('aria-pressed', 'false')
   await expect(panel(again).getByRole('listitem')).toHaveCount(1)
   await expect(panel(again).getByRole('listitem')).toContainText('Muted turn.')
-  expect(again.record(a)?.muted).toBe(false)
+  expect(again.record(a)).not.toHaveProperty('doNotDisturb')
+  await expect(again.doNotDisturb('all').control).toHaveAttribute('data-on', 'true')
 })
 
 test('This sesh only narrows the list, its count and its actions to the shown sesh', async ({ sesh, dirs }) => {

@@ -33,7 +33,6 @@ const api: SeshApi = {
     reopen: (seshId, force) => invoke('seshes:reopen', seshId, force),
     adopt: (conversationId, force) => invoke('seshes:adopt', conversationId, force),
     focus: (seshId, takeKeyboard) => invoke('seshes:focus', seshId, takeKeyboard),
-    setMuted: (seshId, muted) => invoke('seshes:set-muted', seshId, muted),
     setKeepAwake: (seshId, keepAwake) => invoke('seshes:set-keep-awake', seshId, keepAwake),
     endWait: (seshId) => invoke('seshes:end-wait', seshId),
     showTab: (tabId) => invoke('seshes:show-tab', tabId),
@@ -141,6 +140,14 @@ const api: SeshApi = {
     list: () => invoke('bookmark-suggestions:list'),
     answer: (id, answer) => invoke('bookmark-suggestions:answer', id, answer),
     onChanged: (listener) => on('bookmark-suggestions:changed', listener),
+  },
+  doNotDisturb: {
+    state: () => invoke('do-not-disturb:state'),
+    turnOn: (seshId, duration) => invoke('do-not-disturb:turn-on', seshId, duration),
+    turnOff: (seshId) => invoke('do-not-disturb:turn-off', seshId),
+    takeEnded: () => invoke('do-not-disturb:take-ended'),
+    onChanged: (listener) => on('do-not-disturb:changed', listener),
+    onEnded: (listener) => on('do-not-disturb:ended', listener),
   },
   notifications: {
     list: () => invoke('notifications:list'),

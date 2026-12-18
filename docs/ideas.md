@@ -421,6 +421,18 @@ The owner's requests while using sesh day to day, newest last. Each is discussed
     Related: tool calls the code makes after the turn ended show the sesh as working until the next turn ends, which
     was right in the test, as the agent took a new turn when the code finished.
 
+50. **Do not disturb** (2026-12-18, done in `do-not-disturb`). The owner shares their screen in meetings, and an
+    agent's reply showed a desktop notification or a page came to the front. Wanted: one click for all seshes with a
+    timer, the same per sesh, and one list of what arrived when it ends.
+    - Decided: Do not disturb replaces quiet mode and mute, which carry over as "until I turn it off". The list when
+      it ends is the unread part of the notification history since it began, so there is no second store; a page or
+      file opened in the background gets a history entry of its own.
+    - Background opens: through the browser extension the tab is not selected, and a new window is minimised. Without
+      the extension on Windows the browser shows the new window first and sesh minimises it at once, so it is in view
+      for a moment. Where sesh cannot keep a page back at all (pages set to open outside sesh, or Linux without the
+      extension), the page waits as a question in its sesh instead of opening.
+    - Not done: a schedule, turning it on when a screen share starts, and following Windows' own Do not disturb.
+
 ## Ideas, not planned yet
 
 - **A slower close test** (2026-11-17). `active-seshes.spec.ts` "closing sesh and stopping the seshes" went from 3.5 s

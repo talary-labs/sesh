@@ -25,9 +25,11 @@ export function createWebWindows(
   control: BrowserWindowControl = process.platform === 'win32'
     ? new Win32BrowserWindowControl()
     : limitedBrowserWindowControl,
+  doNotDisturb?: (seshId: string) => boolean,
 ): WebWindows {
   return new WebWindows({
     control,
+    ...(doNotDisturb ? { doNotDisturb } : {}),
     findBrowser: (browser) =>
       findBrowser(browser, {
         platform: process.platform,

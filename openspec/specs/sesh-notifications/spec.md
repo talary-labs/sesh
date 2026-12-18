@@ -103,36 +103,6 @@ happens. The user looks at a sesh when sesh's window showing it is the active wi
 - **WHEN** the agent of the shown sesh finishes its turn
 - **THEN** a desktop notification is shown
 
-### Requirement: A sesh can be muted
-
-The user SHALL be able to mute and unmute each sesh. A muted sesh SHALL show no desktop notifications; its
-notifications SHALL still be added to the history. A sesh SHALL stay muted until the user unmutes it, also across
-restarts and when it is reopened.
-
-#### Scenario: Muting a sesh
-
-- **GIVEN** an open sesh the user has muted
-- **WHEN** its agent finishes a turn while the user looks at another sesh
-- **THEN** no desktop notification is shown, and the history gets an entry for it
-
-#### Scenario: Mute is kept
-
-- **GIVEN** a muted sesh
-- **WHEN** sesh restarts and the sesh opens again
-- **THEN** the sesh is still muted
-
-### Requirement: Quiet mode
-
-sesh SHALL have a quiet mode setting, off by default. While it is on, sesh SHALL show no desktop notifications for any
-sesh; notifications SHALL still be added to the history. The history panel SHALL let the user switch quiet mode as well
-as the settings.
-
-#### Scenario: Quiet mode is on
-
-- **GIVEN** quiet mode is on
-- **WHEN** the agent of a sesh the user is not looking at finishes its turn
-- **THEN** no desktop notification is shown, and the history gets an entry for it
-
 ### Requirement: Notification history
 
 sesh SHALL keep a history of its notifications, shown in a panel opened from a Notifications button. The panel SHALL

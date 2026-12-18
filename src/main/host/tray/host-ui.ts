@@ -18,7 +18,7 @@ import {
   type SleepBlocker,
 } from '../keep-awake'
 import { measureTrees } from '../process-memory'
-import type { AppLaunch } from '../protocol'
+import { hostDoNotDisturb, type AppLaunch } from '../protocol'
 import { ElectronTray } from './electron-tray'
 import { TrayController } from './tray-controller'
 import { FakeTrayView } from './tray-view'
@@ -103,7 +103,10 @@ export async function startHostUi({ userData, terminals, seshes, server, missed 
     },
     // No one looks at a sesh while sesh is closed, and the host notifies only then.
     isLookingAt: () => false,
-    quiet: () => seshes.state?.quiet ?? false,
+    doNotDisturb: (seshId) => {
+      const sesh = seshes.get(seshId)
+      return sesh !== undefined && hostDoNotDisturb(seshes.state, sesh, Date.now())
+    },
     transcriptTail: (conversationId) =>
       seshes.state ? transcriptTail(seshes.state.claudeHome, conversationId) : Promise.resolve([]),
     goTo: (seshId) => tray.openApp(seshId),

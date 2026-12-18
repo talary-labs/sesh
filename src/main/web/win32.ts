@@ -24,6 +24,7 @@ export interface WindowPlacement {
 export type WinEventListener = (event: number, hwnd: Hwnd, idObject: number, idChild: number) => void
 
 export const SW_SHOWNOACTIVATE = 4
+export const SW_MINIMIZE = 6
 export const SW_SHOWMINNOACTIVE = 7
 export const SW_RESTORE = 9
 

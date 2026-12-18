@@ -379,12 +379,17 @@ describe('SeshManager', () => {
       expect(attention).toHaveLength(3)
     })
 
-    it('keeps a sesh muted', () => {
+    it("keeps a sesh's Do not disturb with it, and removes it again", () => {
       const { manager, folder, store } = setup()
       const seshId = started(manager.start(folder))
-      manager.setMuted(seshId, true)
-      expect(store.get(seshId)?.muted).toBe(true)
-      expect(manager.list()[0]?.sesh.muted).toBe(true)
+      const period = { since: 1000, until: 2000 }
+      manager.setDoNotDisturb(seshId, period)
+      expect(store.get(seshId)?.doNotDisturb).toEqual(period)
+      expect(manager.list()[0]?.sesh.doNotDisturb).toEqual(period)
+      expect(manager.withDoNotDisturb().map(({ id }) => id)).toEqual([seshId])
+      manager.setDoNotDisturb(seshId, undefined)
+      expect(store.get(seshId)).not.toHaveProperty('doNotDisturb')
+      expect(manager.withDoNotDisturb()).toEqual([])
     })
 
     it('keeps the choice to keep the PC awake with the sesh', () => {

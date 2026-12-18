@@ -8,16 +8,23 @@ import type { OpenAnswer } from './protocol'
 
 export interface AgentPagesOptions {
   choice(): AgentOpenChoice
-  web: Pick<WebWindows, 'open' | 'showOpen' | 'installedBrowsers'>
+  web: Pick<WebWindows, 'open' | 'showOpen' | 'installedBrowsers' | 'canOpenInBackground'>
   /** Opens an address in the browser the normal way, outside sesh. */
   openOutside(address: string): Promise<void>
   /** Where pages wait for the user with Ask first. */
   requests: Pick<AgentRequests, 'add'>
   /** A page was shown, in the sesh or outside it, that no bookmark opened. */
   shown?(seshId: string, address: string): void
+  /** Whether Do not disturb is on for a sesh, so its pages open in the background. */
+  doNotDisturb?(seshId: string): boolean
+  /** A page opened in the background, or is held for the user's yes, during Do not disturb. */
+  noted?(seshId: string, kind: 'opened' | 'held', address: string): void
   /** The time in milliseconds; the system clock when left out. */
   now?(): number
 }
+
+/** Why a page or file waits for the user during Do not disturb, for the agent. */
+export const HELD_TEXT = 'The user has Do not disturb on and it cannot open in the background, so sesh holds it'
 
 /** A link the user clicked and the same page asked for by a tool within this time are one open, not two. */
 const SAME_OPEN_MS = 2000
@@ -72,7 +79,18 @@ export class AgentPages {
       return { outcome: 'already-open', message: `The user opened ${named} from the terminal.` }
     }
     const choice = this.options.choice()
+    const quiet = this.options.doNotDisturb?.(seshId) ?? false
+    const hold = (browser?: BrowserId): OpenAnswer => {
+      const added = this.options.requests.add(seshId, 'page', address, {
+        ...(browser ? { browser } : {}),
+        ...(label ? { label } : {}),
+        ...(choice === 'never' ? { outside: true } : {}),
+      })
+      if (added) this.options.noted?.(seshId, 'held', address)
+      return { outcome: 'asked', message: `${HELD_TEXT}: ${named} opens when the user says yes in this sesh.` }
+    }
     if (choice === 'never') {
+      if (quiet) return hold()
       await this.options.openOutside(address)
       if (!label) this.options.shown?.(seshId, address)
       const unused = browserName === undefined ? '' : ' The browser you named was not used.'
@@ -82,28 +100,33 @@ export class AgentPages {
       }
     }
     const { browser, note } = resolveNamed(browserName, this.options.web.installedBrowsers())
-    if (this.options.web.showOpen(seshId, address, browser)) {
+    if (this.options.web.showOpen(seshId, address, browser, { raise: !quiet })) {
       if (!label) this.options.shown?.(seshId, address)
       return { outcome: 'already-open', message: `${named} is already open${inBrowser(browser)} in this sesh.` }
     }
+    if (quiet && choice !== 'ask' && !this.options.web.canOpenInBackground(browser)) return hold(browser)
     if (choice === 'ask') {
-      this.options.requests.add(seshId, 'page', address, {
+      const added = this.options.requests.add(seshId, 'page', address, {
         ...(browser ? { browser } : {}),
         ...(label ? { label } : {}),
       })
+      if (quiet && added) this.options.noted?.(seshId, 'held', address)
       return {
         outcome: 'asked',
         message: `sesh asked the user whether to open ${named}${inBrowser(browser)}. It opens in this sesh if they agree.${note}`,
       }
     }
-    const result = await this.options.web.open(seshId, address, browser)
+    const result = await this.options.web.open(seshId, address, browser, { background: quiet })
     if (result.outcome === 'problem') return { outcome: 'problem', message: result.problem.message }
     if (!label) this.options.shown?.(seshId, result.window.address)
+    if (quiet) this.options.noted?.(seshId, 'opened', result.window.address)
     const where = browserName === undefined ? '' : `${inBrowser(result.window.browser)},`
     const opened = label ? `${label} (${result.window.address})` : result.window.address
     return {
       outcome: 'opened',
-      message: `Opened ${opened}${where} in a web window of this sesh.${note}`,
+      message: quiet
+        ? `Opened ${opened}${where} in the background, in a web window of this sesh: the user has Do not disturb on, so it did not come to the front.${note}`
+        : `Opened ${opened}${where} in a web window of this sesh.${note}`,
     }
   }
 
@@ -116,8 +139,12 @@ export class AgentPages {
     return this.options.now?.() ?? Date.now()
   }
 
-  /** The user agreed to a page: it opens in its sesh. Resolves to why it did not, or undefined. */
+  /** The user agreed to a page: it opens in its sesh, or outside when held so. Resolves to why it did not, or undefined. */
   async accept(request: AgentRequest): Promise<string | undefined> {
+    if (request.outside) {
+      await this.options.openOutside(request.target)
+      return undefined
+    }
     const result = await this.options.web.open(request.seshId, request.target, request.browser)
     if (result.outcome === 'problem') return result.problem.message
     if (!request.label) this.options.shown?.(request.seshId, result.window.address)

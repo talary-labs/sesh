@@ -334,18 +334,6 @@ export function SettingsDialog({ settings, onSave, onClose, onManageBookmarks }:
 
         <div className={styles.field}>
           <CheckboxSetting
-            label="Quiet mode: no desktop notifications"
-            checked={draft.quietNotifications}
-            onChange={(quietNotifications) => setDraft({ ...draft, quietNotifications })}
-          >
-            sesh shows a desktop notification when a sesh you are not looking at finishes its turn, asks you something,
-            needs your permission or stops. When on, it shows none, for every sesh. They are still listed under
-            Notifications in the top bar. To silence one sesh only, use the bell beside its name.
-          </CheckboxSetting>
-        </div>
-
-        <div className={styles.field}>
-          <CheckboxSetting
             label="Keep the PC awake while seshes work"
             checked={draft.keepAwake}
             onChange={(keepAwake) => setDraft({ ...draft, keepAwake })}

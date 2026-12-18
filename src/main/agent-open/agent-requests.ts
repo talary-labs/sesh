@@ -18,23 +18,33 @@ export class AgentRequests extends EventEmitter<{ changed: [requests: AgentReque
 
   /**
    * Keeps a request, unless the sesh asked for the same already. `browser` is the one named for a page, `label` what
-   * the request is called instead of its target.
+   * the request is called instead of its target, `outside` whether it opens outside sesh. Returns whether it was
+   * kept as a new request.
    */
   add(
     seshId: string,
     kind: AgentRequestKind,
     target: string,
-    extra: { browser?: BrowserId; label?: string } = {},
-  ): void {
-    const { browser, label } = extra
+    extra: { browser?: BrowserId; label?: string; outside?: boolean } = {},
+  ): boolean {
+    const { browser, label, outside } = extra
     const same = (request: AgentRequest): boolean =>
       request.seshId === seshId && request.kind === kind && request.target === target && request.browser === browser
-    if (this.requests.some(same)) return
+    if (this.requests.some(same)) return false
     this.requests = [
       ...this.requests,
-      { id: randomUUID(), seshId, kind, target, ...(browser ? { browser } : {}), ...(label ? { label } : {}) },
+      {
+        id: randomUUID(),
+        seshId,
+        kind,
+        target,
+        ...(browser ? { browser } : {}),
+        ...(label ? { label } : {}),
+        ...(outside ? { outside } : {}),
+      },
     ]
     this.emitChanged()
+    return true
   }
 
   /**

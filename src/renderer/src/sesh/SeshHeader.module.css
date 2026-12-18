@@ -68,12 +68,13 @@ button + .app {
   border-left: 1px solid var(--border);
 }
 
-.app button {
-  padding: 4px 10px;
+/* The Do not disturb control holds two buttons; the app's one is no wider than it needs. */
+.app > div button {
+  padding: 4px 8px;
 }
 
-.muted {
-  color: var(--text-muted);
+.app button {
+  padding: 4px 10px;
 }
 
 .notifications {

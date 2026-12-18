@@ -111,6 +111,32 @@ describe('TabsServer', () => {
     })
   })
 
+  it('knows whether the extension connected in a browser opens pages in the background, from the version it says', async () => {
+    const server = await serve()
+    expect(server.opensInBackground('edge')).toBe(false)
+    const edge = extension(server, 'edge')
+    edge.socket.write(frame({ type: 'tabs', windows: [miro] }))
+    await until(() => server.windows().length === 1)
+    expect(server.opensInBackground('edge')).toBe(false)
+    edge.socket.write(frame({ type: 'hello', version: 2, browser: 'edge', instance: 'edge1234' }))
+    await until(() => server.opensInBackground('edge'))
+    expect(server.opensInBackground('chrome')).toBe(false)
+  })
+
+  it('asks for a page in the background when told to', async () => {
+    const server = await serve()
+    const edge = extension(server, 'edge')
+    edge.socket.write(frame({ type: 'tabs', windows: [miro] }))
+    await until(() => server.windows().length === 1)
+    void server.open('https://notion.so/', { groupKey: 'edge1234:5' }, true)
+    void server.open('https://jira.com/', { browser: 'edge', group: { title: 'support', color: 'blue' } }, true)
+    await until(() => edge.received.length === 4)
+    expect(edge.received.slice(2)).toMatchObject([
+      { type: 'open', url: 'https://notion.so/', groupId: 5, background: true },
+      { type: 'open', url: 'https://jira.com/', background: true },
+    ])
+  })
+
   it('gives up on an open the extension does not answer, telling it to take the page back, or when it goes away', async () => {
     const server = await serve(100)
     const edge = extension(server, 'edge')

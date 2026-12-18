@@ -25,6 +25,8 @@ export function useMainProcessSync(): void {
       setBookmarks,
       setBookmarkSuggestions,
       setNotifications,
+      setDoNotDisturb,
+      addArrived,
     } = useAppStore.getState()
     const {
       seshes,
@@ -39,6 +41,7 @@ export function useMainProcessSync(): void {
       bookmarks,
       bookmarkSuggestions,
       notifications,
+      doNotDisturb,
     } = window.sesh
     const unsubscribers = [
       syncFromMain(list.onChanged, list.entries, setListEntries),
@@ -52,6 +55,12 @@ export function useMainProcessSync(): void {
       syncFromMain(bookmarks.onChanged, bookmarks.list, setBookmarks),
       syncFromMain(bookmarkSuggestions.onChanged, bookmarkSuggestions.list, setBookmarkSuggestions),
       syncFromMain(notifications.onChanged, notifications.list, setNotifications),
+      syncFromMain(doNotDisturb.onChanged, doNotDisturb.state, setDoNotDisturb),
+      doNotDisturb.onEnded((ended) => {
+        addArrived(ended)
+        // Shown here, so main need not keep it for a window that starts later.
+        void doNotDisturb.takeEnded()
+      }),
       seshes.onShowRequested(showRequested),
       reportShownChanges(),
       app.onNotice((message) => addNotices([message])),
@@ -62,6 +71,8 @@ export function useMainProcessSync(): void {
     ]
     loadInstalledBrowsers()
     void app.notices().then(addNotices)
+    // A list that was due before this window listened.
+    void doNotDisturb.takeEnded().then((ended) => ended && addArrived(ended))
     void seshes.shown().then(showRestored, () => undefined)
     return () => {
       for (const unsubscribe of unsubscribers) unsubscribe()

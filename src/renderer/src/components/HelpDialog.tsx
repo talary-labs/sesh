@@ -53,11 +53,21 @@ export function HelpDialog({ onClose }: { onClose: () => void }) {
         agent last wrote in, or last started or reopened, is at the top. The order holds still while the pointer is over
         it. Click one to show it, or use <kbd>{shortcutKey('next-sesh')}</kbd> and{' '}
         <kbd>{shortcutKey('previous-sesh')}</kbd>. A green dot is a running conversation and a square one that has
-        ended. The bar along the top names the shown sesh, with switches to mute its notifications, keep the PC awake
-        while it works and pin its conversation, and a button to close it; New sesh, Notifications, Settings and Help
-        are at its right end. The Notifications panel lists when seshes finished, asked or stopped; the filter at its
-        top, This sesh only, narrows the list and the unread count to the shown sesh, and Mark all done and Clear done
-        then act on that sesh only.
+        ended. The bar along the top names the shown sesh, with switches for Do not disturb, to keep the PC awake while
+        it works and to pin its conversation, and a button to close it; New sesh, Do not disturb, Notifications,
+        Settings and Help are at its right end. The Notifications panel lists when seshes finished, asked or stopped;
+        the filter at its top, This sesh only, narrows the list and the unread count to the shown sesh, and Mark all
+        done and Clear done then act on that sesh only.
+      </p>
+      <p>
+        Do not disturb, the moon at the top right, is for a meeting or a shared screen. One click turns it on for all
+        seshes for the time you chose last; the arrow beside it chooses 15 minutes up to a day, or until you turn it
+        off. While it is on, sesh shows no desktop notifications, brings no window to the front by itself, and opens the
+        pages and Markdown files the agent asks for in the background: a browser tab that is not selected, or a
+        minimised window. Without sesh&apos;s browser extension a new page can show for a moment before sesh minimises
+        it. A page that cannot open in the background waits as a question in its sesh. What you do yourself works as
+        always. When it ends, by its timer or by a click, sesh lists what arrived meanwhile. The moon beside a
+        sesh&apos;s name does the same for that sesh only.
       </p>
       <p>
         Below the Active section, the folder groups show every closed sesh and every other Claude Code conversation on

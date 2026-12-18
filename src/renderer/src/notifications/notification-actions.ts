@@ -1,3 +1,4 @@
+import type { DoNotDisturbDuration } from '../../../shared/do-not-disturb'
 import type { SeshNotification } from '../../../shared/notifications'
 import type { OpenSesh } from '../../../shared/sesh'
 import { ask, launch, openEntry, quietly, showSesh } from '../actions'
@@ -11,9 +12,10 @@ export function notificationsSesh(state: Pick<AppState, 'settings' | 'seshes' | 
 
 /** Goes to a notification's sesh as the session list would: shows it when open, opens it again when not. */
 export function goToNotification(notification: SeshNotification): void {
-  const { seshes, listEntries, closeDialog } = useAppStore.getState()
+  const { seshes, listEntries, closeDialog, clearArrived } = useAppStore.getState()
   quietly('mark the notification read', window.sesh.notifications.markRead(notification.id))
   closeDialog()
+  clearArrived()
   const { seshId } = notification
   if (seshes.some(({ sesh }) => sesh.id === seshId)) {
     showSesh(seshId, { focus: true })
@@ -38,19 +40,22 @@ export function clearDoneNotifications(seshId: string | undefined): void {
   void ask(() => window.sesh.notifications.clearDone(seshId))
 }
 
-/** Turns a sesh's desktop notifications off or back on. */
-export function setSeshMuted(seshId: string, muted: boolean): void {
-  void ask(() => window.sesh.seshes.setMuted(seshId, muted))
+/**
+ * Turns Do not disturb on for a sesh, or for all seshes with null, for `duration`, or for the duration chosen last
+ * with null.
+ */
+export function turnDoNotDisturbOn(seshId: string | null, duration: DoNotDisturbDuration | null): void {
+  void ask(() => window.sesh.doNotDisturb.turnOn(seshId, duration))
+}
+
+/** Turns Do not disturb off for a sesh, or for all seshes with null. */
+export function turnDoNotDisturbOff(seshId: string | null): void {
+  void ask(() => window.sesh.doNotDisturb.turnOff(seshId))
 }
 
 /** Chooses whether the PC stays awake while a sesh works. */
 export function setSeshKeepAwake(seshId: string, keepAwake: boolean): void {
   void ask(() => window.sesh.seshes.setKeepAwake(seshId, keepAwake))
-}
-
-/** Turns quiet mode on or off, leaving the panel open. */
-export function setQuietNotifications(quiet: boolean): void {
-  void ask(() => window.sesh.settings.update({ quietNotifications: quiet }))
 }
 
 /** Narrows the Notifications panel and its count to the shown sesh, or shows every sesh's again. */

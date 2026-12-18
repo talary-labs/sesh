@@ -62,8 +62,10 @@ The terminal, where you talk to the agent, stays at the centre. Everything else 
   click takes you there.
 - A Notifications panel in the top bar lists them newest first, with the unread count on its button. Click one to go
   there, mark it done, clear the done ones. Kept across restarts.
-- Mute one session with the bell beside its name, or turn on quiet mode in Settings or the panel. Both only stop the
-  desktop notifications; the panel still lists them.
+- Do not disturb, the moon at the top right, for a meeting or a shared screen: for all sessions, or for one with the
+  moon beside its name, for a time you choose or until you turn it off. While it is on there are no desktop
+  notifications, no window comes to the front by itself, and pages and files the agent opens open in the background.
+  The panel still lists everything, and when Do not disturb ends, one list shows what arrived meanwhile.
 - On Windows, notifications need sesh's Start menu shortcut (`sesh.lnk`) to carry the application id `sesh.app`. sesh
   sets it on that shortcut by itself when it starts; start sesh once more from the shortcut afterwards.
 

@@ -12,6 +12,8 @@ const ZOOM_SAVE_DELAY_MS = 500
 /** The user's settings, persisted as JSON in the app's user data folder. Emits 'changed' with the new settings. */
 export class SettingsStore extends EventEmitter<{ changed: [Settings] }> {
   private readonly store: VersionedStore<Settings>
+  /** Whether the saved settings had quiet mode on, which is Do not disturb for all seshes now. */
+  quietModeWasOn = false
 
   constructor(userDataDir: string, report: ReportProblem) {
     super()
@@ -21,7 +23,11 @@ export class SettingsStore extends EventEmitter<{ changed: [Settings] }> {
         what: 'Your settings',
         version: 1,
         field: 'settings',
-        parse: (saved) => (isRecord(saved) ? cleanSettings(saved) : undefined),
+        parse: (saved) => {
+          if (!isRecord(saved)) return undefined
+          this.quietModeWasOn = saved.quietNotifications === true
+          return cleanSettings(saved)
+        },
         initial: () => ({ ...DEFAULT_SETTINGS }),
       },
       report,

@@ -18,6 +18,16 @@ describe('SettingsStore', () => {
     expect(store().get()).toEqual(DEFAULT_SETTINGS)
   })
 
+  it('says whether quiet mode was on in settings an older sesh saved, and no longer keeps it', () => {
+    expect(store().quietModeWasOn).toBe(false)
+    writeFileSync(settingsFile(), JSON.stringify({ version: 1, settings: { fontSize: 18, quietNotifications: true } }))
+    const settings = store()
+    expect(settings.quietModeWasOn).toBe(true)
+    expect(settings.get()).toEqual({ ...DEFAULT_SETTINGS, fontSize: 18 })
+    writeFileSync(settingsFile(), JSON.stringify({ version: 1, settings: { quietNotifications: false } }))
+    expect(store().quietModeWasOn).toBe(false)
+  })
+
   it('keeps changes for next time and announces them', () => {
     const settings = store()
     const listener = vi.fn()

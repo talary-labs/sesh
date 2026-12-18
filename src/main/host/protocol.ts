@@ -90,7 +90,10 @@ export interface HostSesh {
   eventsFile: string
   /** Where the app's reading of the events file got to; the host carries on from there. */
   eventsOffset?: number
+  /** Whether the sesh's own Do not disturb was on when the app said so. */
   muted: boolean
+  /** When that Do not disturb ends, in milliseconds since 1970; it lasts until the app says otherwise when not given. */
+  mutedUntil?: number
   activity: SeshActivity
   /** Whether the PC stays awake while the sesh works, by its own choice or the setting. Off when not given. */
   keepAwake?: boolean
@@ -110,7 +113,10 @@ export interface AppLaunch {
 export interface SeshesFrame {
   t: 'seshes'
   seshes: HostSesh[]
+  /** Whether Do not disturb for all seshes was on when the app said so. */
   quiet: boolean
+  /** When that Do not disturb ends, in milliseconds since 1970; it lasts until the app says otherwise when not given. */
+  quietUntil?: number
   claudeHome: string
   launch: AppLaunch
   /** Whether a newer host build waits for this busy one to be replaced. */
@@ -324,8 +330,9 @@ function isCommand(value: unknown): value is HostCommand {
 }
 
 function parseSeshes(value: Record<string, unknown>): SeshesFrame | undefined {
-  const { seshes, quiet, claudeHome, launch, updateWaiting } = value
+  const { seshes, quiet, quietUntil, claudeHome, launch, updateWaiting } = value
   if (!Array.isArray(seshes) || seshes.length > MAX_TABS || typeof quiet !== 'boolean') return undefined
+  if (quietUntil !== undefined && !isTime(quietUntil)) return undefined
   if (!isText(claudeHome, MAX_PATH_LENGTH) || typeof updateWaiting !== 'boolean' || !isLaunch(launch)) return undefined
   const parsed: HostSesh[] = []
   for (const sesh of seshes) {
@@ -333,20 +340,29 @@ function parseSeshes(value: Record<string, unknown>): SeshesFrame | undefined {
     if (!known) return undefined
     parsed.push(known)
   }
-  return { t: 'seshes', seshes: parsed, quiet, claudeHome, launch, updateWaiting }
+  return {
+    t: 'seshes',
+    seshes: parsed,
+    quiet,
+    ...(quietUntil !== undefined ? { quietUntil } : {}),
+    claudeHome,
+    launch,
+    updateWaiting,
+  }
 }
 
 function parseHostSesh(value: unknown): HostSesh | undefined {
   if (!isRecord(value)) return undefined
-  const { id, title, folder, colour, conversationId, eventsFile, eventsOffset, muted, activity, keepAwake, waitUntil } =
-    value
+  const { id, title, folder, colour, conversationId, eventsFile, eventsOffset, muted, mutedUntil, activity } = value
+  const { keepAwake, waitUntil } = value
   if (!isId(id) || !isText(title, MAX_TITLE_LENGTH) || !isText(folder, MAX_PATH_LENGTH)) return undefined
   if (!isId(conversationId) || !isText(eventsFile, MAX_PATH_LENGTH) || typeof muted !== 'boolean') return undefined
   if (colour !== undefined && !isInt(colour)) return undefined
   if (eventsOffset !== undefined && !(isInt(eventsOffset) && eventsOffset >= 0)) return undefined
   if (!SESH_ACTIVITIES.includes(activity as SeshActivity)) return undefined
   if (keepAwake !== undefined && typeof keepAwake !== 'boolean') return undefined
-  if (waitUntil !== undefined && !(typeof waitUntil === 'number' && Number.isFinite(waitUntil))) return undefined
+  if (waitUntil !== undefined && !isTime(waitUntil)) return undefined
+  if (mutedUntil !== undefined && !isTime(mutedUntil)) return undefined
   return {
     id,
     title,
@@ -356,10 +372,21 @@ function parseHostSesh(value: unknown): HostSesh | undefined {
     eventsFile,
     ...(eventsOffset !== undefined ? { eventsOffset } : {}),
     muted,
+    ...(mutedUntil !== undefined ? { mutedUntil } : {}),
     activity: activity as SeshActivity,
     ...(keepAwake ? { keepAwake } : {}),
     ...(waitUntil !== undefined ? { waitUntil } : {}),
   }
+}
+
+function isTime(value: unknown): value is number {
+  return typeof value === 'number' && Number.isFinite(value)
+}
+
+/** Whether Do not disturb is on for a sesh at `now`, from what the app last said. */
+export function hostDoNotDisturb(frame: SeshesFrame | undefined, sesh: HostSesh, now: number): boolean {
+  const on = (flag: boolean, until: number | undefined): boolean => flag && (until === undefined || until > now)
+  return on(frame?.quiet ?? false, frame?.quietUntil) || on(sesh.muted, sesh.mutedUntil)
 }
 
 function isLaunch(value: unknown): value is AppLaunch {

@@ -10,22 +10,47 @@ import { ConfirmDialog } from './ConfirmDialog'
 import { HelpDialog } from './HelpDialog'
 import { MissingPinDialog } from '../list/MissingPinDialog'
 import { NoticeDialog } from './NoticeDialog'
+import { DoNotDisturbEndedDialog } from '../notifications/DoNotDisturbEndedDialog'
 import { NotificationsPanel } from '../notifications/NotificationsPanel'
 import { ProblemDialog } from './ProblemDialog'
 import { SettingsDialog } from '../settings/SettingsDialog'
 
 /** Whichever dialog is open. Notices from the main process come first. */
 export function Dialogs() {
-  const { dialog, settings, notices, notifications, openDialog, closeDialog, dismissNotice, seshes, shownSeshId } =
-    useAppStore()
+  const {
+    dialog,
+    settings,
+    notices,
+    notifications,
+    arrivedIds,
+    clearArrived,
+    openDialog,
+    closeDialog,
+    dismissNotice,
+    seshes,
+    shownSeshId,
+  } = useAppStore()
   const shown = shownOpenSesh({ seshes, shownSeshId })?.sesh
   const shownFolder = shown?.folder
   const notice = notices[0]
   if (notice !== undefined) return <NoticeDialog key={notice} message={notice} onClose={dismissNotice} />
 
   switch (dialog?.kind) {
-    case undefined:
-      return null
+    case undefined: {
+      // Shown once no other dialog is open, so it never takes the place of one the user works in.
+      const arrived = notifications.filter(({ id }) => arrivedIds.includes(id))
+      if (arrived.length === 0) return null
+      return (
+        <DoNotDisturbEndedDialog
+          arrived={arrived}
+          onClose={clearArrived}
+          onShowAll={() => {
+            clearArrived()
+            openDialog({ kind: 'notifications' })
+          }}
+        />
+      )
+    }
     case 'settings':
       return settings ? (
         <SettingsDialog
@@ -41,7 +66,6 @@ export function Dialogs() {
       return (
         <NotificationsPanel
           notifications={notifications}
-          quiet={settings?.quietNotifications ?? false}
           thisSeshOnly={settings?.notificationsThisSeshOnly ?? false}
           shown={shown}
           onClose={closeDialog}

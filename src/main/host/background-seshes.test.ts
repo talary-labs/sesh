@@ -16,7 +16,7 @@ describe('hostSeshesFrame', () => {
           lastActiveAt: '',
           open: true,
           colour: 2,
-          muted: true,
+          doNotDisturb: { since: 500, until: 9000 },
         },
         status: { state: 'running' },
         activity: 'question',
@@ -48,7 +48,8 @@ describe('hostSeshesFrame', () => {
     const frame = hostSeshesFrame({
       open,
       seshesDir: '/data',
-      quiet: true,
+      doNotDisturb: { since: 100 },
+      now: 1000,
       keepAwake: false,
       claudeHome: '/c',
       launch,
@@ -63,11 +64,27 @@ describe('hostSeshesFrame', () => {
         conversationId: 'c1',
         eventsFile: path.join('/data', 's1', 'conversation-events.jsonl'),
         muted: true,
+        mutedUntil: 9000,
         activity: 'question',
       },
       expect.objectContaining({ id: 's2', title: 'Ended one', activity: 'idle', muted: false }),
     ])
     expect(frame).toMatchObject({ quiet: true, updateWaiting: true, claudeHome: '/c' })
+    expect(frame).not.toHaveProperty('quietUntil')
+  })
+
+  it('says a Do not disturb whose time has passed is off', () => {
+    const frame = hostSeshesFrame({
+      open: [],
+      seshesDir: '/data',
+      doNotDisturb: { since: 100, until: 900 },
+      now: 1000,
+      keepAwake: false,
+      claudeHome: '/c',
+      launch: { file: 'sesh', args: [], cwd: '/', env: {} },
+      updateWaiting: false,
+    })
+    expect(frame).toMatchObject({ quiet: false, quietUntil: 900 })
   })
 
   it('keeps a sesh awake by its own choice, and every sesh by the setting', () => {
@@ -93,7 +110,7 @@ describe('hostSeshesFrame', () => {
       hostSeshesFrame({
         open: [sesh('s1', true), sesh('s2', false), sesh('s3')],
         seshesDir: '/data',
-        quiet: false,
+        now: 1000,
         keepAwake,
         claudeHome: '/c',
         launch: { file: 'sesh', args: [], cwd: '/', env: {} },
@@ -127,7 +144,7 @@ describe('hostSeshesFrame', () => {
         },
       ],
       seshesDir: '/data',
-      quiet: false,
+      now: 1000,
       keepAwake: true,
       claudeHome: '/c',
       launch: { file: 'sesh', args: [], cwd: '/', env: {} },

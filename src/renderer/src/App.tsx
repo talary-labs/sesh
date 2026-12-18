@@ -1,6 +1,6 @@
 import { useShallow } from 'zustand/react/shallow'
 import { notificationsFor, unreadCount } from '../../shared/notifications'
-import { notificationsSesh, setSeshKeepAwake, setSeshMuted } from './notifications/notification-actions'
+import { notificationsSesh, setSeshKeepAwake } from './notifications/notification-actions'
 import styles from './App.module.css'
 import { newSesh, requestClose } from './actions'
 import { Dialogs } from './components/Dialogs'
@@ -22,6 +22,7 @@ export function App() {
     floatingTabIds,
     settings,
     dialogOpen,
+    doNotDisturb,
     webWindows,
     agentRequests,
     bookmarks,
@@ -37,7 +38,8 @@ export function App() {
         shownSeshId: state.shownSeshId,
         floatingTabIds: state.floatingTabIds,
         settings: state.settings,
-        dialogOpen: state.dialog !== null || state.notices.length > 0,
+        dialogOpen: state.dialog !== null || state.notices.length > 0 || state.arrivedIds.length > 0,
+        doNotDisturb: state.doNotDisturb,
         webWindows: state.webWindows,
         agentRequests: state.agentRequests,
         bookmarks: state.bookmarks,
@@ -63,7 +65,7 @@ export function App() {
           unreadNotifications={unread}
           unreadThisSeshOnly={unreadThisSeshOnly}
           onNotifications={() => openDialog({ kind: 'notifications' })}
-          onSetMuted={setSeshMuted}
+          doNotDisturb={doNotDisturb}
           keepAwakeForAll={settings.keepAwake}
           onSetKeepAwake={setSeshKeepAwake}
           onSettings={() => openDialog({ kind: 'settings' })}

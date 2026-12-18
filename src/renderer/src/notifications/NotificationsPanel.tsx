@@ -1,11 +1,12 @@
 import {
   Bell,
-  BellOff,
   Check,
   CheckCheck,
   CircleAlert,
   CircleCheck,
+  Hand,
   ListFilter,
+  MoonStar,
   MessageCircleQuestionMark,
   ShieldQuestion,
   Trash2,
@@ -30,7 +31,6 @@ import {
   markAllNotificationsDone,
   markNotificationDone,
   setNotificationsThisSeshOnly,
-  setQuietNotifications,
 } from './notification-actions'
 import { Button } from '../components/Button'
 import { Dialog } from '../components/Dialog'
@@ -42,14 +42,15 @@ const KIND_ICONS: Record<NotificationKind, { icon: LucideIcon; className: string
   question: { icon: MessageCircleQuestionMark, className: styles.question },
   permission: { icon: ShieldQuestion, className: styles.question },
   ended: { icon: CircleAlert, className: styles.problem },
+  opened: { icon: MoonStar, className: styles.done },
+  held: { icon: Hand, className: styles.question },
 }
 
-/** How often the times in the panel are brought up to date. */
-const CLOCK_MS = 30_000
+/** How often the times in a list of notifications are brought up to date. */
+export const CLOCK_MS = 30_000
 
 interface NotificationsPanelProps {
   notifications: SeshNotification[]
-  quiet: boolean
   /** Whether the user chose to see the shown sesh's notifications only. */
   thisSeshOnly: boolean
   /** The shown sesh, or none when no sesh is shown. */
@@ -58,7 +59,7 @@ interface NotificationsPanelProps {
 }
 
 /** The notification history: when seshes finished, asked or stopped, newest first, each one a way back to its sesh. */
-export function NotificationsPanel({ notifications, quiet, thisSeshOnly, shown, onClose }: NotificationsPanelProps) {
+export function NotificationsPanel({ notifications, thisSeshOnly, shown, onClose }: NotificationsPanelProps) {
   const now = useNow(CLOCK_MS)
   const narrowedTo = thisSeshOnly ? shown : undefined
   const listed = notificationsFor(notifications, narrowedTo?.id)
@@ -73,14 +74,6 @@ export function NotificationsPanel({ notifications, quiet, thisSeshOnly, shown, 
       headerActions={<ThisSeshOnlySwitch on={thisSeshOnly} canNarrow={shown !== undefined} />}
       actions={
         <>
-          <label
-            className={styles.quiet}
-            title="When on, sesh shows no desktop notifications. They are still listed here."
-          >
-            <input type="checkbox" checked={quiet} onChange={(event) => setQuietNotifications(event.target.checked)} />
-            {quiet ? <BellOff size={16} aria-hidden /> : <Bell size={16} aria-hidden />}
-            Quiet mode
-          </label>
           <span className={styles.spacer} />
           <Button
             icon={CheckCheck}
@@ -115,7 +108,8 @@ export function NotificationsPanel({ notifications, quiet, thisSeshOnly, shown, 
       ) : listed.length === 0 ? (
         <p className={styles.empty}>
           Nothing yet. When a sesh you are not looking at finishes its turn, asks you something, needs your permission
-          or stops, it is listed here, newest first, and sesh shows a desktop notification. Click one to go to its sesh.
+          or stops, it is listed here, newest first, and sesh shows a desktop notification, unless Do not disturb is on.
+          Click one to go to its sesh.
         </p>
       ) : (
         <ul className={styles.list} aria-label="Notifications">
@@ -147,7 +141,8 @@ function ThisSeshOnlySwitch({ on, canNarrow }: { on: boolean; canNarrow: boolean
   )
 }
 
-function NotificationRow({ notification, now }: { notification: SeshNotification; now: Date }) {
+/** One notification: a way to its sesh, and a button to mark it done. */
+export function NotificationRow({ notification, now }: { notification: SeshNotification; now: Date }) {
   const { kind, title, folder, preview, at, read, done, colour } = notification
   const { icon: Icon, className } = KIND_ICONS[kind]
   const what = notificationKindText(kind)

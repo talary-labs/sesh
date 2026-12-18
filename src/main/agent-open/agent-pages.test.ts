@@ -19,17 +19,24 @@ function setup(choice: AgentOpenChoice = 'always', alreadyOpen: string[] = []) {
   })
   const requests = new AgentRequests()
   const clock = { now: 0 }
+  const quiet = { on: false, canOpenInBackground: true }
+  const background: boolean[] = []
+  const raised: boolean[] = []
+  const noted: string[] = []
   const pages = new AgentPages({
     requests,
     choice: () => settings.choice,
     web: {
-      open: (seshId, address, browser) => {
+      open: (seshId, address, browser, options) => {
         opened.push([seshId, address])
         openedIn.push(browser)
+        background.push(options?.background ?? false)
         return Promise.resolve(result(seshId, address, browser))
       },
-      showOpen: (_seshId, address, browser) =>
+      canOpenInBackground: () => quiet.canOpenInBackground,
+      showOpen: (_seshId, address, browser, options) =>
         alreadyOpen.some((page) => {
+          raised.push(options?.raise ?? true)
           const [openIn, openAddress] = page.split(' ')
           return openAddress === address && (browser === undefined || browser === openIn)
         }),
@@ -41,9 +48,15 @@ function setup(choice: AgentOpenChoice = 'always', alreadyOpen: string[] = []) {
     },
     shown: (seshId, address) => shown.push(`${seshId} ${address}`),
     now: () => clock.now,
+    doNotDisturb: () => quiet.on,
+    noted: (seshId, kind, address) => noted.push(`${seshId} ${kind} ${address}`),
   })
   return {
     pages,
+    quiet,
+    background,
+    raised,
+    noted,
     clock,
     shown,
     requests,
@@ -321,5 +334,64 @@ describe('pages shown', () => {
       'a https://outside.example.com/',
       'b https://asked.example.com/',
     ])
+  })
+})
+
+describe('pages during Do not disturb', () => {
+  it('opens a page in the background, notes it and tells the agent', async () => {
+    const { pages, quiet, background, noted, opened } = setup()
+    await pages.handle('a', 'before.example.com')
+    quiet.on = true
+    const answer = await pages.handle('a', 'example.com')
+    expect(answer.outcome).toBe('opened')
+    expect(answer.message).toContain('in the background')
+    expect(opened).toHaveLength(2)
+    expect(background).toEqual([false, true])
+    expect(noted).toEqual(['a opened https://example.com/'])
+  })
+
+  it('does not bring a page that is already open forward', async () => {
+    const { pages, quiet, raised, noted } = setup('always', ['edge https://open.example.com/'])
+    quiet.on = true
+    expect(await pages.handle('a', 'open.example.com')).toMatchObject({ outcome: 'already-open' })
+    expect(raised).toEqual([false])
+    expect(noted).toEqual([])
+  })
+
+  it('holds a page that would open outside sesh, and opens it outside once the user says yes', async () => {
+    const { pages, quiet, requests, outside, noted, opened } = setup('never')
+    quiet.on = true
+    const answer = await pages.handle('a', 'example.com')
+    expect(answer.outcome).toBe('asked')
+    expect(answer.message).toContain('Do not disturb')
+    expect(outside).toEqual([])
+    expect(noted).toEqual(['a held https://example.com/'])
+    const [request] = requests.list()
+    if (!request) throw new Error('no request')
+    expect(request).toMatchObject({ seshId: 'a', kind: 'page', target: 'https://example.com/' })
+    expect(await pages.accept(request)).toBeUndefined()
+    expect(outside).toEqual(['https://example.com/'])
+    expect(opened).toEqual([])
+  })
+
+  it('holds a page where no browser can open it in the background', async () => {
+    const { pages, quiet, requests, opened, noted } = setup()
+    quiet.on = true
+    quiet.canOpenInBackground = false
+    expect(await pages.handle('a', 'example.com', { browserName: 'chrome' })).toMatchObject({ outcome: 'asked' })
+    expect(opened).toEqual([])
+    expect(requests.list()).toMatchObject([{ target: 'https://example.com/', browser: 'chrome' }])
+    expect(noted).toEqual(['a held https://example.com/'])
+  })
+
+  it('notes a page that waits with Ask first, and opens a link the user clicks as always', async () => {
+    const { pages, quiet, noted, background, settings } = setup('ask')
+    quiet.on = true
+    expect(await pages.handle('a', 'example.com')).toMatchObject({ outcome: 'asked' })
+    expect(await pages.handle('a', 'example.com')).toMatchObject({ outcome: 'asked' })
+    expect(noted).toEqual(['a held https://example.com/'])
+    settings.choice = 'always'
+    await pages.openClicked('a', 'https://clicked.example.com/')
+    expect(background).toEqual([false])
   })
 })

@@ -26,8 +26,6 @@ export interface Settings {
   groupActiveByFolder: boolean
   /** Whether the Conversations panel groups its entries by folder, rather than one list newest first. */
   groupConversationsByFolder: boolean
-  /** Whether sesh shows no desktop notifications; the notification history still keeps them. */
-  quietNotifications: boolean
   /** Whether the Notifications panel and its unread count show only the shown sesh's notifications. */
   notificationsThisSeshOnly: boolean
   /** Whether the PC stays awake while any open sesh works, rather than only the seshes chosen one by one. */
@@ -90,7 +88,6 @@ export const DEFAULT_SETTINGS: Settings = {
   suggestBookmarks: true,
   groupActiveByFolder: false,
   groupConversationsByFolder: true,
-  quietNotifications: false,
   notificationsThisSeshOnly: false,
   keepAwake: false,
   longestWait: '2h',

@@ -2,6 +2,7 @@ import { randomUUID } from 'node:crypto'
 import { EventEmitter } from 'node:events'
 import { existsSync, renameSync, rmSync, writeFileSync } from 'node:fs'
 import path from 'node:path'
+import type { DoNotDisturb } from '../../shared/do-not-disturb'
 import type { NotificationKind } from '../../shared/notifications'
 import {
   NO_BACKGROUND_WORK,
@@ -318,13 +319,16 @@ export class SeshManager extends EventEmitter<{ changed: [OpenSesh[]]; attention
     this.emitChanged()
   }
 
-  /** Shows a Markdown file in an open sesh, as its last tab, or the tab that shows it already. Returns the tab's id. */
-  openMarkdown(seshId: string, filePath: string): string {
+  /**
+   * Opens a Markdown file in an open sesh, as its last tab, or finds the tab that holds it already, and shows that tab
+   * unless `show` is false. Returns the tab's id.
+   */
+  openMarkdown(seshId: string, filePath: string, { show = true }: { show?: boolean } = {}): string {
     const state = this.open.get(seshId)
     if (!state) throw new Error(`No open sesh ${seshId}`)
     const full = path.resolve(filePath)
     const tabId = this.findMarkdown(seshId, full)?.id ?? this.addMarkdown(state, seshId, state.nextMarkdownNumber, full)
-    state.shownTabId = tabId
+    if (show) state.shownTabId = tabId
     this.emitChanged()
     return tabId
   }
@@ -441,10 +445,17 @@ export class SeshManager extends EventEmitter<{ changed: [OpenSesh[]]; attention
     this.emitChanged()
   }
 
-  /** Mutes or unmutes a sesh's desktop notifications. The choice is kept with the sesh. */
-  setMuted(seshId: string, muted: boolean): void {
-    if ((this.options.store.get(seshId)?.muted ?? false) === muted) return
-    this.updateSesh(seshId, (sesh) => ({ ...sesh, muted }))
+  /** Keeps a sesh's own Do not disturb with the sesh, or removes it when none is given. */
+  setDoNotDisturb(seshId: string, period: DoNotDisturb | undefined): void {
+    this.updateSesh(seshId, ({ doNotDisturb: _before, ...sesh }) => ({
+      ...sesh,
+      ...(period ? { doNotDisturb: period } : {}),
+    }))
+  }
+
+  /** Every sesh record that has a Do not disturb of its own, open or not. */
+  withDoNotDisturb(): Sesh[] {
+    return this.options.store.all().filter((sesh) => sesh.doNotDisturb !== undefined)
   }
 
   /** Chooses whether the PC stays awake while a sesh works. The choice is kept with the sesh. */

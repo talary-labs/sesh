@@ -77,6 +77,24 @@ describe('SeshStore', () => {
     }
   })
 
+  it("keeps a sesh's Do not disturb, and reads a muted record as on until turned off", () => {
+    const records = [
+      { ...sesh, doNotDisturb: { since: 1000, until: 2000 } },
+      { ...sesh, id: 's2', muted: true },
+      { ...sesh, id: 's3', muted: false },
+      { ...sesh, id: 's4', doNotDisturb: { since: 'yesterday' } },
+    ]
+    writeFileSync(seshFile(), JSON.stringify({ version: 1, seshes: records }))
+    const before = Date.now()
+    const seshes = store()
+    expect(seshes.get('s1')?.doNotDisturb).toEqual({ since: 1000, until: 2000 })
+    expect(seshes.get('s2')?.doNotDisturb?.since).toBeGreaterThanOrEqual(before)
+    expect(seshes.get('s2')?.doNotDisturb).not.toHaveProperty('until')
+    for (const id of ['s2', 's3', 's4']) expect(seshes.get(id)).not.toHaveProperty('muted')
+    expect(seshes.get('s3')).not.toHaveProperty('doNotDisturb')
+    expect(seshes.get('s4')).toEqual({ ...sesh, id: 's4' })
+  })
+
   it('keeps whether the user gave the title, and loads a record written before that', () => {
     writeFileSync(seshFile(), JSON.stringify({ version: 1, seshes: [{ ...sesh, title: 'Old title' }] }))
     const seshes = store()

@@ -30,7 +30,7 @@ function setup(change: Partial<NotifierOptions> = {}, sesh: Sesh = SESH) {
     toaster: { show: (toast, click) => shown.push({ toast, click }) },
     seshOf: (seshId) => (seshId === sesh.id ? sesh : undefined),
     isLookingAt: () => false,
-    quiet: () => false,
+    doNotDisturb: () => false,
     transcriptTail: () => Promise.resolve([assistantLine('From the transcript.')]),
     goTo,
     previewDelayMs: 0,
@@ -96,16 +96,23 @@ describe('Notifier', () => {
     expect(shown).toEqual([])
   })
 
-  it('keeps silenced notifications in the history only', async () => {
-    const muted = setup({}, { ...SESH, muted: true })
-    await muted.notifier.notify('s1', { kind: 'done' })
-    expect(muted.shown).toEqual([])
-    expect(muted.history.list()).toHaveLength(1)
-
-    const quiet = setup({ quiet: () => true })
+  it('keeps notifications during Do not disturb in the history only', async () => {
+    const asked: string[] = []
+    const quiet = setup({ doNotDisturb: (seshId) => asked.push(seshId) > 0 })
     await quiet.notifier.notify('s1', { kind: 'done' })
+    expect(asked).toEqual(['s1'])
     expect(quiet.shown).toEqual([])
     expect(quiet.history.list()).toHaveLength(1)
+  })
+
+  it('notes a page opened in the background in the history, with no desktop notification', () => {
+    const { notifier, history, shown } = setup()
+    notifier.note('s1', 'opened', 'https://example.com/')
+    notifier.note('gone', 'held', 'https://example.com/')
+    expect(shown).toEqual([])
+    expect(history.list()).toMatchObject([
+      { seshId: 's1', kind: 'opened', preview: 'https://example.com/', read: false },
+    ])
   })
 
   it('goes to the sesh and marks the notification read on a click', async () => {

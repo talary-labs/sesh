@@ -118,3 +118,26 @@ describe('app store', () => {
     expect(shown()).toBeNull()
   })
 })
+
+describe('what arrived during Do not disturb', () => {
+  const notification = (id: string) => ({
+    id,
+    seshId: 'a',
+    title: 'a',
+    folder: '/a',
+    kind: 'done' as const,
+    preview: '',
+    at: '2026-12-18T10:00:00.000Z',
+    read: false,
+    done: false,
+  })
+
+  it('adds each ended list to the one shown, once each, and clears it', () => {
+    const { addArrived, clearArrived } = useAppStore.getState()
+    addArrived({ notifications: [notification('n1')] })
+    addArrived({ notifications: [notification('n2'), notification('n1')] })
+    expect(useAppStore.getState().arrivedIds).toEqual(['n2', 'n1'])
+    clearArrived()
+    expect(useAppStore.getState().arrivedIds).toEqual([])
+  })
+})

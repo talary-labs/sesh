@@ -224,9 +224,9 @@ top of the window. When no sesh is open, the Active section SHALL say so and how
 ### Requirement: A header names the shown sesh
 
 The top of sesh's window SHALL show a head bar for the shown sesh only: its title and folder, its colour, whether its
-conversation is running or has ended, and two small buttons with tooltips, to mute the sesh's notifications and to
-close the sesh. New sesh, Notifications, Settings and Help SHALL be at its right end, and are all it offers when no
-sesh is open. Buttons that open, float or dock a tab SHALL NOT be on the head bar.
+conversation is running or has ended, and small buttons with tooltips, among them Do not disturb for this sesh and
+close. New sesh, Do not disturb for all seshes, Notifications, Settings and Help SHALL be at its right end, and are all
+it offers when no sesh is open. Buttons that open, float or dock a tab SHALL NOT be on the head bar.
 
 #### Scenario: Switching changes the header
 
@@ -244,14 +244,15 @@ sesh is open. Buttons that open, float or dock a tab SHALL NOT be on the head ba
 
 - **GIVEN** a sesh is shown
 - **WHEN** the user looks at the head bar
-- **THEN** it shows the mute and close buttons for the sesh, then New sesh, Notifications, Settings and Help
+- **THEN** it shows the Do not disturb and close buttons for the sesh, then New sesh, Do not disturb, Notifications,
+  Settings and Help
 - **AND** it shows no button to open a terminal, a Markdown file, a web page or a bookmark, and none to float or dock
 
 #### Scenario: No sesh open
 
 - **GIVEN** no sesh is open
 - **WHEN** the user looks at the header
-- **THEN** it offers New sesh, Notifications, Settings and Help, and no sesh name or sesh buttons
+- **THEN** it offers New sesh, Do not disturb, Notifications, Settings and Help, and no sesh name or sesh buttons
 
 ### Requirement: A tab bar shows everything a sesh has open
 

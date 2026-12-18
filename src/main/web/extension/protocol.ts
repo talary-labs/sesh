@@ -4,6 +4,9 @@ import { isRecord } from '../../persistence/json-file'
 /** The native messaging host's name, as the extension connects to it and the browsers' registrations name it. */
 export const HOST_NAME = 'app.sesh.tabs'
 
+/** The first version of the extension's messages that opens a page in the background when asked. */
+export const BACKGROUND_OPEN_VERSION = 2
+
 /** The browsers the extension runs in. */
 export type ExtensionBrowser = Extract<BrowserId, 'edge' | 'chrome'>
 
@@ -90,15 +93,15 @@ export interface MenuSesh {
 
 /**
  * What sesh sends: ask for the tabs again; select or close one tab; open a page in an existing group, or in a new
- * window in a new group, or take back an open or a restore sesh gave up on; rename, recolour, collapse or expand a group; put a tab
+ * window in a new group, in the background when asked, or take back an open or a restore sesh gave up on; rename, recolour, collapse or expand a group; put a tab
  * in a group, or in a new one in its window; list the open seshes; or bring a group back in a new window.
  */
 export type SeshMessage =
   | { type: 'sync' }
   | { type: 'show-tab'; tabId: number }
   | { type: 'close-tab'; tabId: number }
-  | { type: 'open'; requestId: number; url: string; groupId: number }
-  | { type: 'open'; requestId: number; url: string; group: GroupLook }
+  | { type: 'open'; requestId: number; url: string; groupId: number; background?: true }
+  | { type: 'open'; requestId: number; url: string; group: GroupLook; background?: true }
   | { type: 'cancel-open'; requestId: number }
   | { type: 'update-group'; groupId: number; title: string; color: GroupColour }
   | { type: 'collapse-group'; groupId: number; collapsed: boolean }

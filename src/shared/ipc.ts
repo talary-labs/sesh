@@ -10,6 +10,7 @@ import type {
 } from './bookmarks/types'
 import type { BookmarkSuggestion, SuggestionAnswer } from './bookmarks/suggestions'
 import type { ExtensionStatus } from './extension'
+import type { DoNotDisturbDuration, DoNotDisturbEnded, DoNotDisturbState } from './do-not-disturb'
 import type { MarkdownContent } from './markdown'
 import type { SeshNotification } from './notifications'
 import type { AddPinResult, Pin } from './pins'
@@ -61,8 +62,6 @@ export interface InvokeChannels {
    * `takeKeyboard` that window becomes active and its terminal gets the keyboard.
    */
   'seshes:focus': { args: [seshId: string, takeKeyboard: boolean]; result: void }
-  /** Mutes or unmutes a sesh's desktop notifications; the sesh keeps the choice. */
-  'seshes:set-muted': { args: [seshId: string, muted: boolean]; result: void }
   'seshes:set-keep-awake': { args: [seshId: string, keepAwake: boolean]; result: void }
   /** Ends the wait the agent of an open sesh declared. */
   'seshes:end-wait': { args: [seshId: string]; result: void }
@@ -191,6 +190,16 @@ export interface InvokeChannels {
   /** For a tag window: what it shows, or null when its web window has no tag. */
   'tag:state': { args: [windowId: string]; result: TagState | null }
   /** The notification history, newest first. */
+  'do-not-disturb:state': { args: []; result: DoNotDisturbState }
+  /**
+   * Turns Do not disturb on for a sesh, or for all seshes with null, for `duration`, or for the duration remembered
+   * with null.
+   */
+  'do-not-disturb:turn-on': { args: [seshId: string | null, duration: DoNotDisturbDuration | null]; result: void }
+  /** Turns Do not disturb off for a sesh, or for all seshes with null. */
+  'do-not-disturb:turn-off': { args: [seshId: string | null]; result: void }
+  /** What ended Do not disturbs listed that no window has taken yet; null when there is nothing. Taken once. */
+  'do-not-disturb:take-ended': { args: []; result: DoNotDisturbEnded | null }
   'notifications:list': { args: []; result: SeshNotification[] }
   'notifications:mark-read': { args: [id: string]; result: void }
   'notifications:mark-done': { args: [id: string]; result: void }
@@ -248,6 +257,10 @@ export interface EventChannels {
   'markdown:changed': [tabId: string, content: MarkdownContent]
   /** The offers to save pages as a bookmark, after any was made or answered. */
   'bookmark-suggestions:changed': [suggestions: BookmarkSuggestion[]]
+  /** Do not disturb for all seshes, or a remembered duration, changed. */
+  'do-not-disturb:changed': [state: DoNotDisturbState]
+  /** A Do not disturb ended and something arrived while it was on. */
+  'do-not-disturb:ended': [ended: DoNotDisturbEnded]
   /** The notification history, after any notification was added, read, done or cleared. */
   'notifications:changed': [notifications: SeshNotification[]]
   /** The owner's own bookmarks, after any was added, changed, pinned or deleted. */
@@ -292,7 +305,6 @@ export interface SeshApi {
     /** Takes a conversation started outside sesh into a new sesh and resumes it. */
     adopt: Invoke<'seshes:adopt'>
     focus: Invoke<'seshes:focus'>
-    setMuted: Invoke<'seshes:set-muted'>
     setKeepAwake: Invoke<'seshes:set-keep-awake'>
     endWait: Invoke<'seshes:end-wait'>
     showTab: Invoke<'seshes:show-tab'>
@@ -405,6 +417,14 @@ export interface SeshApi {
     list: Invoke<'bookmark-suggestions:list'>
     answer: Invoke<'bookmark-suggestions:answer'>
     onChanged: On<'bookmark-suggestions:changed'>
+  }
+  doNotDisturb: {
+    state: Invoke<'do-not-disturb:state'>
+    turnOn: Invoke<'do-not-disturb:turn-on'>
+    turnOff: Invoke<'do-not-disturb:turn-off'>
+    takeEnded: Invoke<'do-not-disturb:take-ended'>
+    onChanged: On<'do-not-disturb:changed'>
+    onEnded: On<'do-not-disturb:ended'>
   }
   notifications: {
     list: Invoke<'notifications:list'>

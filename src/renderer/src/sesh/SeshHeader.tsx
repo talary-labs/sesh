@@ -1,17 +1,9 @@
-import {
-  Bell,
-  BellOff,
-  CircleHelp,
-  Coffee,
-  PictureInPicture2,
-  Pin,
-  Plus,
-  Settings as SettingsIcon,
-  X,
-} from 'lucide-react'
+import { Bell, CircleHelp, Coffee, PictureInPicture2, Pin, Plus, Settings as SettingsIcon, X } from 'lucide-react'
 import { useMemo, type CSSProperties } from 'react'
+import { isDoNotDisturbOn, type DoNotDisturbState } from '../../../shared/do-not-disturb'
 import type { OpenSesh, Sesh } from '../../../shared/sesh'
 import { seshColour } from '../../../shared/sesh-colours'
+import { DoNotDisturbControl, useTimeLeftClock } from '../notifications/DoNotDisturbControl'
 import { conversationPin, pinnedConversationIds, seshConversationIds } from '../list/list-view'
 import { NOTHING_TO_PIN_TEXT, toggleConversationPin } from '../list/pin-actions'
 import { useAppStore } from '../store'
@@ -34,7 +26,8 @@ interface SeshHeaderProps {
   /** Whether the count is of the shown sesh's notifications only. */
   unreadThisSeshOnly: boolean
   onNotifications: () => void
-  onSetMuted: (seshId: string, muted: boolean) => void
+  /** Do not disturb for all seshes, and the durations chosen last. */
+  doNotDisturb: DoNotDisturbState
   /** Whether the setting keeps the PC awake while any sesh works. */
   keepAwakeForAll: boolean
   onSetKeepAwake: (seshId: string, keepAwake: boolean) => void
@@ -43,8 +36,8 @@ interface SeshHeaderProps {
 }
 
 /**
- * The bar along the top: the shown sesh with its mute, keep-awake, pin and close buttons, then New sesh, Notifications,
- * Settings and Help. What is done to one tab is on the tab bar below.
+ * The bar along the top: the shown sesh with its Do not disturb, keep-awake, pin and close buttons, then New sesh, Do
+ * not disturb for all seshes, Notifications, Settings and Help. What is done to one tab is on the tab bar below.
  */
 export function SeshHeader({
   shown,
@@ -54,13 +47,13 @@ export function SeshHeader({
   unreadNotifications,
   unreadThisSeshOnly,
   onNotifications,
-  onSetMuted,
+  doNotDisturb,
   keepAwakeForAll,
   onSetKeepAwake,
   onSettings,
   onHelp,
 }: SeshHeaderProps) {
-  const muted = shown?.sesh.muted ?? false
+  const now = useTimeLeftClock(doNotDisturb.all?.until)
   // The sesh counts as floating when its conversation does, as on its Active entry.
   const floating = shown !== null && floatingTabIds.includes(shown.sesh.id)
   return (
@@ -82,17 +75,11 @@ export function SeshHeader({
             <SeshNames sesh={shown.sesh} classes={styles} />
             {floating && <PictureInPicture2 size={14} className={styles.floatingMark} aria-label={FLOATING_TEXT} />}
           </div>
-          <Button
-            icon={muted ? BellOff : Bell}
-            className={muted ? styles.muted : undefined}
-            aria-pressed={muted}
-            data-muted={muted}
-            tooltip={
-              muted
-                ? 'Notifications for this sesh are muted: no desktop notifications, but they are still listed under Notifications. Click to unmute'
-                : 'Mute this sesh: no desktop notifications when it finishes, asks or stops. They are still listed under Notifications'
-            }
-            onClick={() => onSetMuted(shown.sesh.id, !muted)}
+          <DoNotDisturbControl
+            seshId={shown.sesh.id}
+            period={shown.sesh.doNotDisturb}
+            last={doNotDisturb.lastForSesh}
+            coveredByAll={isDoNotDisturbOn(doNotDisturb.all, now)}
           />
           <KeepAwakeSwitch
             seshId={shown.sesh.id}
@@ -116,6 +103,7 @@ export function SeshHeader({
           tooltip={`Start a new sesh in a folder (${shortcutKey('new-sesh')})`}
           onClick={onNewSesh}
         />
+        <DoNotDisturbControl period={doNotDisturb.all} last={doNotDisturb.lastForAll} />
         <Button
           icon={Bell}
           label="Notifications"

@@ -14,4 +14,6 @@ export interface AgentRequest {
   label?: string
   /** For a page, the browser the agent named, when it is installed. */
   browser?: BrowserId
+  /** Whether it opens outside sesh once the user says yes, as their settings say. */
+  outside?: boolean
 }

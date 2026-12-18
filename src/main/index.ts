@@ -6,6 +6,7 @@ import path from 'node:path'
 import type { EventChannels } from '../shared/ipc'
 import { refKey } from '../shared/bookmarks/ref'
 import { DEFAULT_BROWSER, effectiveBrowser } from '../shared/browsers'
+import { arrivedText } from '../shared/do-not-disturb'
 import { MARKDOWN_IMAGE_SCHEME } from '../shared/markdown'
 import { AgentBookmarks } from './agent-open/agent-bookmarks'
 import { AgentMarkdown } from './agent-open/agent-markdown'
@@ -39,6 +40,7 @@ import { createMainWindow } from './windows/main-window'
 import { MarkdownFiles } from './markdown/markdown-files'
 import { answerImageRequest } from './markdown/markdown-images'
 import { Notices } from './app/notices'
+import { DoNotDisturbService } from './notifications/do-not-disturb'
 import { NotificationHistory } from './notifications/notification-history'
 import { Notifier, transcriptTail } from './notifications/notifier'
 import { APP_USER_MODEL_ID, ElectronToasts, FakeToasts, ensureShortcutAppId } from './notifications/toasts'
@@ -77,6 +79,9 @@ if (!isHost && process.env.SESH_USER_DATA) app.setPath('userData', path.resolve(
 const pinCheckMs = Number(process.env.SESH_PIN_CHECK_MS) || undefined
 /** Tests save the workspace sooner, so they wait less for it. */
 const workspaceSaveMs = Number(process.env.SESH_WORKSPACE_SAVE_MS) || undefined
+
+/** Tests make the 15 minute Do not disturb this short, so they see it end. */
+const shortDoNotDisturbMs = Number(process.env.SESH_DND_SHORT_MS) || undefined
 
 /** Bookmark changes come in bursts (an edit, then a pin); what the agents are told is written once they pause. */
 const INSTRUCTIONS_DELAY_MS = 500
@@ -156,10 +161,12 @@ void app.whenReady().then(() => {
     warn,
   })
   void browserExtension.start()
+  const isDoNotDisturbOn = (seshId: string): boolean => doNotDisturb.isOnFor(seshId)
+  const { tabs } = browserExtension
   const fake = fakeBrowsers
-    ? createFakeWebWindows(settings, process.env.SESH_FAKE_EDGE_FILE, browserExtension.tabs, warn, notices.report)
+    ? createFakeWebWindows(settings, process.env.SESH_FAKE_EDGE_FILE, tabs, warn, notices.report, isDoNotDisturbOn)
     : undefined
-  const web = fake?.web ?? createWebWindows(settings, browserExtension.tabs, warn, notices.report)
+  const web = fake?.web ?? createWebWindows(settings, tabs, warn, notices.report, undefined, isDoNotDisturbOn)
   const agentRequests = new AgentRequests()
   const agentPages = new AgentPages({
     choice: () => settings.get().agentPages,
@@ -167,6 +174,8 @@ void app.whenReady().then(() => {
     openOutside: fake ? fake.openOutside : (address) => electronShell.openExternal(address),
     requests: agentRequests,
     shown: (seshId, address) => bookmarkSuggestions.noteOpen(seshId, address),
+    doNotDisturb: isDoNotDisturbOn,
+    noted: (seshId, kind, address) => notifier.note(seshId, kind, address),
   })
   const agentThisPage = new AgentThisPage({
     choice: () => settings.get().agentThisPage,
@@ -215,6 +224,16 @@ void app.whenReady().then(() => {
         }
       : {}),
   })
+  const doNotDisturb = new DoNotDisturbService({
+    userDataDir: userData,
+    report: notices.report,
+    quietModeWasOn: settings.quietModeWasOn,
+    seshes,
+    history: notificationHistory,
+    ...(shortDoNotDisturbMs
+      ? { durationMs: (duration) => (duration === '15m' ? shortDoNotDisturbMs : undefined) }
+      : {}),
+  })
   const agentWaits = new AgentWaits({
     limit: () => settings.get().longestWait,
     keepsAwake: (seshId) => settings.get().keepAwake || (seshes.get(seshId)?.keepAwake ?? false),
@@ -251,6 +270,8 @@ void app.whenReady().then(() => {
     isFile: async (filePath) => (await stat(filePath).catch(() => undefined))?.isFile() ?? false,
     openOutside: fake ? fake.openOutside : (filePath) => openPath(filePath),
     requests: agentRequests,
+    doNotDisturb: isDoNotDisturbOn,
+    noted: (seshId, kind, filePath) => notifier.note(seshId, kind, filePath),
   })
   const markdownFiles = new MarkdownFiles()
   protocol.handle(MARKDOWN_IMAGE_SCHEME, (request) =>
@@ -292,12 +313,13 @@ void app.whenReady().then(() => {
     seshes.markSeen(seshId)
     notificationHistory.markSeshRead(seshId)
   }
+  const toaster = fakeToasts ?? new ElectronToasts(path.join(__dirname, '../../resources/icon.png'))
   const notifier = new Notifier({
     history: notificationHistory,
-    toaster: fakeToasts ?? new ElectronToasts(path.join(__dirname, '../../resources/icon.png')),
+    toaster,
     seshOf: (seshId) => seshes.get(seshId),
     isLookingAt: (seshId) => windows.isLookingAt(seshId),
-    quiet: () => settings.get().quietNotifications,
+    doNotDisturb: isDoNotDisturbOn,
     transcriptTail: (conversationId) => transcriptTail(claudeHome, conversationId),
     goTo: (seshId) => goToSesh(seshId),
   })
@@ -315,6 +337,19 @@ void app.whenReady().then(() => {
     if (open && seshId !== undefined) windows.bringForward(seshId, { takeKeyboard: true })
     else if (!mainWindow.isDestroyed()) raiseWindow(mainWindow, true)
   }
+  doNotDisturb.on('changed', (state) => {
+    broadcast('do-not-disturb:changed', state)
+    describeSeshes()
+  })
+  doNotDisturb.on('ended', (ended) => {
+    broadcast('do-not-disturb:ended', ended)
+    // Behind another program the list goes unseen, so one notification says it is there.
+    if (BrowserWindow.getFocusedWindow() !== null) return
+    toaster.show(
+      { seshId: '', title: 'Do not disturb ended', body: arrivedText(ended.notifications.length) },
+      () => void goToSesh(),
+    )
+  })
   seshes.on('attention', (seshId, attention) => void notifier.notify(seshId, attention))
   notificationHistory.on('changed', (current) => broadcast('notifications:changed', current))
   if (process.platform === 'win32' && !fakeToasts) ensureShortcutAppId()
@@ -353,7 +388,8 @@ void app.whenReady().then(() => {
       hostSeshesFrame({
         open: seshes.list(),
         seshesDir: path.join(userData, 'seshes'),
-        quiet: settings.get().quietNotifications,
+        doNotDisturb: doNotDisturb.state().all,
+        now: Date.now(),
         keepAwake: settings.get().keepAwake,
         claudeHome,
         launch,
@@ -362,11 +398,14 @@ void app.whenReady().then(() => {
       }),
     )
   }
+  /** Settles once the notifications of the first host connection are in the history. */
+  let missedTaken: Promise<void> | undefined
   terminals.on('connected', (welcome) => {
     updateWaiting = welcome.build !== hostBuild
     describeSeshes()
     if (updateWaiting) broadcast('app:update-waiting')
-    void takeMissedNotifications()
+    const taken = takeMissedNotifications()
+    missedTaken ??= taken
   })
   /** Adds the notifications the host gave while sesh was closed to the history, once each. */
   async function takeMissedNotifications(): Promise<void> {
@@ -464,6 +503,7 @@ void app.whenReady().then(() => {
     bookmarkStore,
     bookmarkSuggestions,
     notifications: notificationHistory,
+    doNotDisturb,
     ...(fakeToasts ? { fakeToasts } : {}),
     ...(fake ? { fakeEdge: fake.edge, openedOutside: fake.openedOutside } : {}),
     openFolder: fake
@@ -492,12 +532,15 @@ void app.whenReady().then(() => {
   void restored.then(() => {
     if (startRequest.restartHost) void restartHost()
   })
+  // After the history holds what came while sesh was closed, so a Do not disturb that ran out meanwhile lists it.
+  void restored.then(() => missedTaken).then(() => doNotDisturb.start())
   mainWindow.webContents.on('did-finish-load', () => {
     if (updateWaiting) sendTo(mainWindow.webContents, 'app:update-waiting')
   })
   app.on('will-quit', () => {
     keeper.stop()
     notifier.stop()
+    doNotDisturb.stop()
     projectsWatcher.stop()
     pins.stop()
     web.stop()

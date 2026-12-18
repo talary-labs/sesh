@@ -780,6 +780,62 @@ describe('WebWindows restoring', () => {
   })
 })
 
+describe('WebWindows opening in the background', () => {
+  it('minimises the new window, which hands the keyboard back, and leaves a window already open where it is', async () => {
+    const fixture = setup()
+    fixture.web.update([openSesh('a')])
+    const result = fixture.web.open('a', 'miro.com', undefined, { background: true })
+    await vi.advanceTimersByTimeAsync(600)
+    expect(await result).toMatchObject({ outcome: 'opened' })
+    const handle = handleOf(fixture, 'miro.com')
+    expect(fixture.control.calls).toEqual([['stepBack', handle]])
+    expect(fixture.control.list().find((window) => window.handle === handle)?.foreground).toBe(false)
+    fixture.control.calls.length = 0
+    expect(fixture.web.showOpen('a', 'miro.com', undefined, { raise: false })).toBe(true)
+    expect(fixture.control.calls).toEqual([])
+    expect(fixture.web.showOpen('a', 'miro.com')).toBe(true)
+    expect(fixture.control.calls).toEqual([['activate', handle]])
+  })
+
+  it('can open in the background where it sees browser windows or the extension is connected', () => {
+    expect(setup().web.canOpenInBackground()).toBe(true)
+    expect(setup(false).web.canOpenInBackground()).toBe(false)
+    const tabs = new FakeBrowserTabs()
+    const withExtension = setup(false, undefined, tabs)
+    expect(withExtension.web.canOpenInBackground()).toBe(false)
+    tabs.report([reportedWindow(9, [['inbox.com', -1]])])
+    expect(withExtension.web.canOpenInBackground()).toBe(true)
+    expect(withExtension.web.canOpenInBackground('chrome')).toBe(true)
+    withExtension.others.chrome = '/usr/bin/google-chrome'
+    expect(withExtension.web.canOpenInBackground('chrome')).toBe(false)
+  })
+
+  it('cannot open in the background through an extension too old for it, and tells the user once', () => {
+    const tabs = new FakeBrowserTabs()
+    const fixture = setup(true, undefined, tabs)
+    tabs.report([reportedWindow(9, [['inbox.com', -1]])])
+    expect(fixture.web.canOpenInBackground()).toBe(true)
+    tabs.backgroundOpens = false
+    expect(fixture.web.canOpenInBackground()).toBe(false)
+    expect(fixture.web.canOpenInBackground()).toBe(false)
+    expect(fixture.notices).toHaveLength(1)
+    expect(fixture.notices[0]).toContain('older version')
+    // Another browser, where the extension has no part, still opens minimised.
+    fixture.others.brave = 'C:\\Brave\\brave.exe'
+    expect(fixture.web.canOpenInBackground('brave')).toBe(true)
+  })
+
+  it('opens nothing where the extension fails and sesh cannot keep a new window back', async () => {
+    const tabs = new FakeBrowserTabs()
+    const fixture = setup(false, undefined, tabs)
+    fixture.web.update([openSesh('a')])
+    tabs.report([reportedWindow(9, [['inbox.com', -1]])])
+    const result = await fixture.web.open('a', 'miro.com', undefined, { background: true })
+    expect(result).toMatchObject({ outcome: 'problem', problem: { kind: 'browser-did-not-open' } })
+    expect(fixture.started).toEqual([])
+  })
+})
+
 describe('WebWindows with the browser extension', () => {
   /** Sesh a with the extension connected in Edge; b is open too. */
   function connected() {
@@ -827,6 +883,30 @@ describe('WebWindows with the browser extension', () => {
     expect(fixture.web.showOpen('a', 'miro.com')).toBe(true)
     expect(tabs.sent.at(-1)).toEqual(['show', 'edge:1', 100])
     expect(fixture.web.showOpen('b', 'miro.com')).toBe(false)
+  })
+
+  it('opens a page in the background through the extension, and never selects or raises one already open', async () => {
+    const { fixture, tabs } = await openedInGroup()
+    tabs.nextOpen = { windowKey: 'edge:1', tabId: 101, groupKey: 'edge:5' }
+    fixture.control.calls.length = 0
+    const opening = fixture.web.open('a', 'notion.so', undefined, { background: true })
+    await vi.advanceTimersByTimeAsync(600)
+    expect(await opening).toMatchObject({ outcome: 'opened' })
+    expect(tabs.sent.at(-1)).toEqual(['open', 'https://notion.so/', { groupKey: 'edge:5' }, true])
+    expect(fixture.web.showOpen('a', 'miro.com', undefined, { raise: false })).toBe(true)
+    expect(tabs.sent.at(-1)?.[0]).toBe('open')
+    expect(fixture.control.calls).toEqual([])
+  })
+
+  it('keeps a new window the extension opens in the background stepped back', async () => {
+    const { fixture, tabs } = connected()
+    tabs.nextOpen = { windowKey: 'edge:1', tabId: 100, groupKey: 'edge:5' }
+    tabs.onOpen = () => fixture.control.openWindow(fakeTitle('miro.com', 'edge'), undefined, fakePid('edge'), 'edge')
+    const opening = fixture.web.open('a', 'miro.com', undefined, { background: true })
+    await vi.advanceTimersByTimeAsync(600)
+    expect(await opening).toMatchObject({ outcome: 'opened' })
+    expect(tabs.sent[0]?.[3]).toBe(true)
+    expect(fixture.control.calls).toEqual([['stepBack', handleOf(fixture, 'miro.com')]])
   })
 
   it("lists exactly the tabs in the sesh's groups: a tab dragged in joins, one dragged out leaves", async () => {

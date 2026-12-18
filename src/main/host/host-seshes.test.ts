@@ -130,6 +130,6 @@ describe('seshFor', () => {
   it('is an open sesh with what the notifier reads', () => {
     const sesh = frame('/e').seshes[0]
     if (!sesh) throw new Error('no sesh')
-    expect(seshFor({ ...sesh, muted: true })).toMatchObject({ id: 's1', title: 'Fix', open: true, muted: true })
+    expect(seshFor(sesh)).toMatchObject({ id: 's1', title: 'Fix', open: true })
   })
 })

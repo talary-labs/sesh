@@ -45,7 +45,7 @@ export interface BrowserWindowControl {
   /** The handle still names a visible window of the same browser process. */
   isOpen(window: BrowserWindowRef): boolean
   title(window: BrowserWindowRef): string
-  /** Minimises without activating. */
+  /** Minimises without activating; a window that has the keyboard hands it to the window below. */
   stepBack(window: BrowserWindowRef): void
   /** Restores if minimised and puts it just below the window `below`, or on top, without activating. */
   raise(window: BrowserWindowRef, below?: bigint): void

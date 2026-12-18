@@ -57,7 +57,6 @@ export const SETTING_FIELDS: { [K in keyof Settings]: SettingField<Settings[K]> 
   suggestBookmarks: onOff,
   groupActiveByFolder: onOff,
   groupConversationsByFolder: onOff,
-  quietNotifications: onOff,
   notificationsThisSeshOnly: onOff,
   keepAwake: onOff,
   longestWait: { is: isWaitLimit, expected: '30m, 1h, 2h, 4h, 8h or 12h' },

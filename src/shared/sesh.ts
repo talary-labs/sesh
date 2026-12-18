@@ -1,3 +1,4 @@
+import type { DoNotDisturb } from './do-not-disturb'
 import type { MarkdownTab, TerminalTab } from './tabs'
 
 /** A sesh: one task, holding its conversation, folder and title. Persisted by the main process. */
@@ -22,8 +23,8 @@ export interface Sesh {
   open: boolean
   /** Index into `SESH_COLOURS`. Given when the sesh opens; records from before colours have none until then. */
   colour?: number
-  /** Whether the sesh shows no desktop notifications. Not muted when not set. */
-  muted?: boolean
+  /** The sesh's own Do not disturb; none when not set. */
+  doNotDisturb?: DoNotDisturb
   /** Whether the PC stays awake while the sesh works, even when the setting is off. Off when not set. */
   keepAwake?: boolean
   /** What the agent said it waits for outside this PC; gone once the wait ends. */

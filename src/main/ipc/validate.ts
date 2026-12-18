@@ -1,6 +1,7 @@
 import path from 'node:path'
 import { SUGGESTION_ANSWERS, type SuggestionAnswer } from '../../shared/bookmarks/suggestions'
 import type { BookmarkDraft, BookmarkRef } from '../../shared/bookmarks/types'
+import { isDoNotDisturbDuration, type DoNotDisturbDuration } from '../../shared/do-not-disturb'
 import type { CloseAnswer, ZoomStep } from '../../shared/ipc'
 import { normalisePanels, type SavedPanelPlace } from '../../shared/list-panels'
 import { isMarkdownPath } from '../../shared/markdown'
@@ -55,6 +56,11 @@ export function listIndex(value: unknown, name: string): number {
   if (!Number.isSafeInteger(value) || (value as number) < 0)
     throw new InvalidInputError(`${name} must be a whole number from 0`)
   return value as number
+}
+
+export function doNotDisturbDuration(value: unknown): DoNotDisturbDuration {
+  if (!isDoNotDisturbDuration(value)) throw new InvalidInputError('duration is not one Do not disturb offers')
+  return value
 }
 
 export function closeAnswer(value: unknown): CloseAnswer {

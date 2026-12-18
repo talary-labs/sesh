@@ -1,4 +1,5 @@
 import { join } from 'node:path'
+import { isDoNotDisturb } from '../../shared/do-not-disturb'
 import { isAgentWait, withoutWait, type Sesh } from '../../shared/sesh'
 import type { ReportProblem } from '../app/notices'
 import { isRecord, keepCopy, parseVersioned } from '../persistence/json-file'
@@ -73,7 +74,7 @@ function parseSeshFile(raw: unknown) {
   return parseVersioned(raw, VERSION, (file): LoadedSeshes | undefined => {
     if (!Array.isArray(file.seshes)) return undefined
     const records: unknown[] = file.seshes
-    const seshes = records.filter(isSesh).map(withoutRetiredFields).map(withLiveWait)
+    const seshes = records.filter(isSesh).map(withoutRetiredFields).map(withLiveWait).map(withReadableDoNotDisturb)
     for (const record of records) if (!isSesh(record)) console.warn('Left out an unreadable sesh record:', record)
     return { seshes, dropped: records.length - seshes.length }
   })
@@ -81,7 +82,19 @@ function parseSeshFile(raw: unknown) {
 
 /** A record without fields earlier versions wrote and sesh no longer uses, so they are not written back. */
 function withoutRetiredFields(sesh: Sesh): Sesh {
-  const { webPanelHidden: _webPanelHidden, ...rest } = sesh as Sesh & { webPanelHidden?: unknown }
+  const {
+    webPanelHidden: _webPanelHidden,
+    muted,
+    ...rest
+  } = sesh as Sesh & { webPanelHidden?: unknown; muted?: unknown }
+  // A sesh muted in an earlier version has Do not disturb on until the user turns it off.
+  return muted === true && rest.doNotDisturb === undefined ? { ...rest, doNotDisturb: { since: Date.now() } } : rest
+}
+
+/** A record without a Do not disturb that cannot be read. */
+function withReadableDoNotDisturb(sesh: Sesh): Sesh {
+  if (sesh.doNotDisturb === undefined || isDoNotDisturb(sesh.doNotDisturb)) return sesh
+  const { doNotDisturb: _doNotDisturb, ...rest } = sesh
   return rest
 }
 
@@ -106,7 +119,6 @@ function isSesh(value: unknown): value is Sesh {
     typeof value.lastActiveAt === 'string' &&
     typeof value.open === 'boolean' &&
     (value.colour === undefined || (Number.isInteger(value.colour) && (value.colour as number) >= 0)) &&
-    (value.muted === undefined || typeof value.muted === 'boolean') &&
     (value.keepAwake === undefined || typeof value.keepAwake === 'boolean')
   )
 }

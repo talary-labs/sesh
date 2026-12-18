@@ -2,6 +2,11 @@ import type { AgentRequest } from '../../shared/agent-requests'
 import type { BookmarkSuggestion } from '../../shared/bookmarks/suggestions'
 import type { Bookmark, BookmarkDraft, BookmarkRef } from '../../shared/bookmarks/types'
 import { create } from 'zustand'
+import {
+  DEFAULT_DO_NOT_DISTURB_DURATION,
+  type DoNotDisturbEnded,
+  type DoNotDisturbState,
+} from '../../shared/do-not-disturb'
 import type { SeshNotification } from '../../shared/notifications'
 import type { Pin } from '../../shared/pins'
 import type { OpenSesh, LaunchProblem } from '../../shared/sesh'
@@ -82,6 +87,10 @@ export interface AppState {
   bookmarkSuggestions: BookmarkSuggestion[]
   /** The notification history, newest first, as last reported by the main process. */
   notifications: SeshNotification[]
+  /** Do not disturb for all seshes and the durations chosen last, as last reported by the main process. */
+  doNotDisturb: DoNotDisturbState
+  /** The ids of the notifications that arrived during a Do not disturb that ended, until the user closes their list. */
+  arrivedIds: string[]
   /** The browsers installed, Edge first; null until the main process has said. */
   installedBrowsers: BrowserId[] | null
   /** The memory of each running sesh's terminals and the programs they started, in bytes, by sesh id. */
@@ -116,6 +125,10 @@ export interface AppState {
   setBookmarks: (bookmarks: Bookmark[]) => void
   setBookmarkSuggestions: (suggestions: BookmarkSuggestion[]) => void
   setNotifications: (notifications: SeshNotification[]) => void
+  setDoNotDisturb: (doNotDisturb: DoNotDisturbState) => void
+  /** Adds what arrived during a Do not disturb that ended to the list shown for it. */
+  addArrived: (ended: DoNotDisturbEnded) => void
+  clearArrived: () => void
 }
 
 let highlightTimer: ReturnType<typeof setTimeout> | undefined
@@ -137,6 +150,8 @@ export const useAppStore = create<AppState>()((set) => ({
   bookmarks: [],
   bookmarkSuggestions: [],
   notifications: [],
+  doNotDisturb: { lastForAll: DEFAULT_DO_NOT_DISTURB_DURATION, lastForSesh: DEFAULT_DO_NOT_DISTURB_DURATION },
+  arrivedIds: [],
   installedBrowsers: null,
   memory: {},
   setMemory: (memory) => set({ memory }),
@@ -190,6 +205,10 @@ export const useAppStore = create<AppState>()((set) => ({
   setBookmarks: (bookmarks) => set({ bookmarks }),
   setBookmarkSuggestions: (bookmarkSuggestions) => set({ bookmarkSuggestions }),
   setNotifications: (notifications) => set({ notifications }),
+  setDoNotDisturb: (doNotDisturb) => set({ doNotDisturb }),
+  addArrived: ({ notifications }) =>
+    set((state) => ({ arrivedIds: [...new Set([...notifications.map(({ id }) => id), ...state.arrivedIds])] })),
+  clearArrived: () => set({ arrivedIds: [] }),
 }))
 
 /** Which sesh to show after the list of open seshes changed. */

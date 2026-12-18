@@ -3,7 +3,8 @@
 /** The native messaging host sesh registers for this extension. */
 export const HOST_NAME = 'app.sesh.tabs'
 
-export const PROTOCOL_VERSION = 1
+/** 2: opens a page in the background when sesh asks. */
+export const PROTOCOL_VERSION = 2
 
 /** A tab's group id when it is in no group. */
 export const NO_GROUP = -1
@@ -128,7 +129,7 @@ function seshOf(value) {
 
 /**
  * What a message from sesh asks for: send the tabs again, select or close a tab, open a web page in a group or in a
- * new window with a new group, take back an open sesh gave up on, bring back a closed group's pages, rename,
+ * new window with a new group (in the background when asked), take back an open sesh gave up on, bring back a closed group's pages, rename,
  * recolour, collapse or expand a group, put a tab in a group, or list the open seshes; undefined for anything else.
  */
 export function requestOf(message) {
@@ -143,9 +144,10 @@ export function requestOf(message) {
     case 'open': {
       const { requestId, url } = message
       if (!isId(requestId) || typeof url !== 'string' || !/^https?:\/\//i.test(url)) return undefined
-      if (isId(message.groupId)) return { type: 'open', requestId, url, groupId: message.groupId }
+      const quietly = message.background === true ? { background: true } : {}
+      if (isId(message.groupId)) return { type: 'open', requestId, url, groupId: message.groupId, ...quietly }
       const group = lookOf(message.group)
-      return group ? { type: 'open', requestId, url, group } : undefined
+      return group ? { type: 'open', requestId, url, group, ...quietly } : undefined
     }
     case 'update-group': {
       const look = lookOf(message)

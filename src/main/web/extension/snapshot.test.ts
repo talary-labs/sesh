@@ -80,6 +80,15 @@ describe("the extension's snapshot", () => {
     })
     const group = { title: 'support', color: 'blue' }
     expect(requestOf({ type: 'open', requestId: 1, url: 'https://a.com/', group })).toMatchObject({ group })
+    expect(requestOf({ type: 'open', requestId: 1, url: 'https://a.com/', group, background: true })).toMatchObject({
+      background: true,
+    })
+    expect(requestOf({ type: 'open', requestId: 1, url: 'https://a.com/', groupId: 7, background: 'yes' })).toEqual({
+      type: 'open',
+      requestId: 1,
+      url: 'https://a.com/',
+      groupId: 7,
+    })
     expect(requestOf({ type: 'open', requestId: 1, url: 'javascript:alert(1)', groupId: 7 })).toBeUndefined()
     expect(
       requestOf({ type: 'open', requestId: 1, url: 'https://a.com/', group: { title: 's', color: 'gold' } }),

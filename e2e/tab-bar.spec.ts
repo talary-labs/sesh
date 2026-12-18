@@ -1,6 +1,6 @@
 import { expect, folder, test } from './harness'
 
-test('a sesh with only its conversation shows the tab bar, with the head bar holding mute and close', async ({
+test('a sesh with only its conversation shows the tab bar, with the head bar holding Do not disturb and close', async ({
   sesh,
   dirs,
 }) => {
@@ -11,7 +11,7 @@ test('a sesh with only its conversation shows the tab bar, with the head bar hol
   // The conversation closes only with its sesh.
   await expect(conversation.locator('[data-close-tab]')).toHaveCount(0)
 
-  await expect(sesh.header().getByRole('button', { name: /^Mute this sesh/ })).toHaveText('')
+  await expect(sesh.doNotDisturb('sesh').button).toHaveText('')
   await expect(sesh.headerCloseButton()).toHaveText('')
   await expect(sesh.headerCloseButton()).toHaveAttribute('title', /\(Ctrl\+Shift\+W\)$/)
   await expect(sesh.header().getByRole('button', { name: /^Float/ })).toHaveCount(0)

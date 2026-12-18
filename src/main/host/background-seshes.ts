@@ -1,4 +1,5 @@
 import path from 'node:path'
+import { isDoNotDisturbOn, type DoNotDisturb } from '../../shared/do-not-disturb'
 import { seshIdOfTab } from '../../shared/tabs'
 import { shownActivity, type OpenSesh } from '../../shared/sesh'
 import { seshAgentFiles } from '../agent/launch'
@@ -8,7 +9,10 @@ import { isSeshIdArg, RESTART_HOST_FLAG, SHOW_SESH_FLAG, type AppLaunch, type Se
 export function hostSeshesFrame(options: {
   open: OpenSesh[]
   seshesDir: string
-  quiet: boolean
+  /** Do not disturb for all seshes, when there is one. */
+  doNotDisturb?: DoNotDisturb | undefined
+  /** The time in milliseconds since 1970. */
+  now: number
   /** Whether the setting keeps the PC awake while any sesh works. */
   keepAwake: boolean
   claudeHome: string
@@ -17,7 +21,7 @@ export function hostSeshesFrame(options: {
   /** How far each sesh's events file has been read. */
   eventsOffsetOf?: (seshId: string) => number | undefined
 }): SeshesFrame {
-  const { open, seshesDir, quiet, keepAwake, claudeHome, launch, updateWaiting, eventsOffsetOf } = options
+  const { open, seshesDir, doNotDisturb, now, keepAwake, claudeHome, launch, updateWaiting, eventsOffsetOf } = options
   return {
     t: 'seshes',
     seshes: open.map(({ sesh, status, activity, background }) => {
@@ -32,13 +36,15 @@ export function hostSeshesFrame(options: {
         conversationId: sesh.conversationId,
         eventsFile: seshAgentFiles(seshesDir, sesh.id).eventsFile,
         ...(eventsOffset !== undefined ? { eventsOffset } : {}),
-        muted: sesh.muted ?? false,
+        muted: isDoNotDisturbOn(sesh.doNotDisturb, now),
+        ...(sesh.doNotDisturb?.until !== undefined ? { mutedUntil: sesh.doNotDisturb.until } : {}),
         activity: shownActivity(status, activity, work) ?? 'idle',
         ...(keepAwake || sesh.keepAwake ? { keepAwake: true } : {}),
         ...(wait ? { waitUntil: wait.until } : {}),
       }
     }),
-    quiet,
+    quiet: isDoNotDisturbOn(doNotDisturb, now),
+    ...(doNotDisturb?.until !== undefined ? { quietUntil: doNotDisturb.until } : {}),
     claudeHome,
     launch,
     updateWaiting,

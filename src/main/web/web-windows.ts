@@ -80,6 +80,8 @@ export interface WebWindowsOptions {
   warn?(message: string): void
   /** Tells the user something they should act on. */
   notice?(message: string): void
+  /** Whether Do not disturb is on for a sesh, so a window sesh opens for it by itself stays back. */
+  doNotDisturb?(seshId: string): boolean
   /** How often browser windows are listed while waiting for a new one; browsers in memory open theirs at once. */
   openPollMs?: number
   /** How often owned windows are checked for being closed or retitled. */
@@ -145,6 +147,8 @@ export class WebWindows extends EventEmitter<{ changed: [windows: WebWindow[]]; 
   private readonly extensionBrowsers = new Set<string>()
   /** The browsers the user was told the extension is not connected in. */
   private readonly noticedBrowsers = new Set<string>()
+  /** The browsers the user was told run an extension too old to open pages in the background. */
+  private readonly noticedOldExtension = new Set<string>()
   private pendingTimer?: NodeJS.Timeout
 
   constructor(private readonly options: WebWindowsOptions) {
@@ -164,10 +168,33 @@ export class WebWindows extends EventEmitter<{ changed: [windows: WebWindow[]]; 
 
   /**
    * Opens `text` as a web address in a new window owned by the sesh: in `browser` when it is installed, else in the one
-   * chosen in Settings, else in Edge, else in any browser installed. Opens run one at a time.
+   * chosen in Settings, else in Edge, else in any browser installed. Opens run one at a time. With `background` the
+   * page neither comes to the front nor takes the keyboard: a tab that is not selected, or a minimised window.
    */
-  open(seshId: string, text: string, browser?: BrowserId): Promise<OpenWebResult> {
-    return this.inTurn(() => this.openNow(seshId, text, browser))
+  open(seshId: string, text: string, browser?: BrowserId, { background = false } = {}): Promise<OpenWebResult> {
+    return this.inTurn(() => this.openNow(seshId, text, browser, background))
+  }
+
+  /**
+   * Whether a page can open in the background in the browser `open` would use: through the extension where it is
+   * connected, else by minimising the new window. An extension too old for it gets the user a notice, once per browser.
+   */
+  canOpenInBackground(asked?: BrowserId): boolean {
+    const found = this.browserFor(asked)
+    const { tabs, control } = this.options
+    if (!('browser' in found)) return control.canControl
+    const { browser } = found
+    if (!tabs || (browser !== 'edge' && browser !== 'chrome') || !this.groups?.connected(browser)) {
+      return control.canControl
+    }
+    if (tabs.opensInBackground(browser)) return true
+    if (!this.noticedOldExtension.has(browser)) {
+      this.noticedOldExtension.add(browser)
+      this.options.notice?.(
+        `The browser extension running in ${BROWSERS[browser].name} is an older version that cannot open pages in the background, so during Do not disturb pages wait for your yes. Restart ${BROWSERS[browser].name}, or reload the extension on its extensions page.`,
+      )
+    }
+    return false
   }
 
   /**
@@ -250,13 +277,14 @@ export class WebWindows extends EventEmitter<{ changed: [windows: WebWindow[]]; 
 
   /**
    * Whether the sesh still has a window opened on the address `text` means, in `browser` when given, else in any
-   * browser. If so, and the sesh is shown, that window comes forward.
+   * browser. If so, and the sesh is shown, that window comes forward, unless `raise` is false.
    */
-  showOpen(seshId: string, text: string, browser?: BrowserId): boolean {
+  showOpen(seshId: string, text: string, browser?: BrowserId, { raise = true } = {}): boolean {
     const address = webAddress(text)
     const tab = address ? this.groups?.tabOn(seshId, address) : undefined
+    const shown = raise && (this.shownSeshId === undefined || this.shownSeshId === seshId)
     if (tab && (browser === undefined || tab.browser === browser)) {
-      if (this.shownSeshId === undefined || this.shownSeshId === seshId) {
+      if (shown) {
         this.options.tabs?.showTab(tab.windowKey, tab.tabId)
       }
       return true
@@ -265,7 +293,7 @@ export class WebWindows extends EventEmitter<{ changed: [windows: WebWindow[]]; 
       (w) => w.seshId === seshId && w.address === address && (browser === undefined || w.browser === browser),
     )
     if (!window || !this.stillOpen(window)) return false
-    if (this.shownSeshId === undefined || this.shownSeshId === seshId) this.bringForward(window.id)
+    if (shown) this.bringForward(window.id)
     return true
   }
 
@@ -382,7 +410,7 @@ export class WebWindows extends EventEmitter<{ changed: [windows: WebWindow[]]; 
     this.options.control.stop()
   }
 
-  private async openNow(seshId: string, text: string, asked?: BrowserId): Promise<OpenWebResult> {
+  private async openNow(seshId: string, text: string, asked?: BrowserId, background = false): Promise<OpenWebResult> {
     const address = webAddress(text)
     if (!address) return problem('not-a-web-address', notWebAddressMessage(text))
     const found = this.browserFor(asked)
@@ -391,7 +419,7 @@ export class WebWindows extends EventEmitter<{ changed: [windows: WebWindow[]]; 
       return problem('browser-not-found', `${name} was not found. Install it from ${download} and try again.`)
     }
     const window: Owned = { id: randomUUID(), seshId, address, browser: found.browser, openedAt: Date.now() }
-    const grouped = await this.openInGroup(window)
+    const grouped = await this.openInGroup(window, background)
     if ('window' in grouped) return { outcome: 'opened', window: grouped.window }
     if (grouped.reason) {
       this.options.warn?.(
@@ -399,10 +427,13 @@ export class WebWindows extends EventEmitter<{ changed: [windows: WebWindow[]]; 
       )
     }
     if (grouped.notConnected) this.noticeNotConnected(found.browser)
+    if (background && !this.options.control.canControl) {
+      return problem('browser-did-not-open', 'The page could not open in the background, so it was not opened.')
+    }
     const opened = await this.startBrowser(found, [address])
     if (opened.outcome === 'problem') return opened
     if (opened.found) this.take(window, opened.found)
-    this.own(window)
+    this.own(window, background)
     this.emitChanged()
     return { outcome: 'opened', window: this.toWebWindow(window) }
   }
@@ -414,6 +445,7 @@ export class WebWindows extends EventEmitter<{ changed: [windows: WebWindow[]]; 
    */
   private async openInGroup(
     window: Owned,
+    background: boolean,
   ): Promise<{ window: WebWindow } | { reason?: string; notConnected?: boolean }> {
     const { tabs } = this.options
     const browser = window.browser
@@ -428,7 +460,7 @@ export class WebWindows extends EventEmitter<{ changed: [windows: WebWindow[]]; 
     const existing = this.groups.groupFor(window.seshId, browser)
     let failed: string | undefined
     if (existing) {
-      const opened = await tabs.open(window.address, { groupKey: existing })
+      const opened = await tabs.open(window.address, { groupKey: existing }, background)
       if (!('failed' in opened)) {
         this.emitChanged()
         const { seshId, address, openedAt } = window
@@ -441,10 +473,7 @@ export class WebWindows extends EventEmitter<{ changed: [windows: WebWindow[]]; 
     const look = { name: state?.name ?? 'sesh', colour: state?.colour ?? 0 }
     const { control } = this.options
     const before = this.listedHandles()
-    const opened = await tabs.open(window.address, {
-      browser,
-      group: groupSpecOf(look),
-    })
+    const opened = await tabs.open(window.address, { browser, group: groupSpecOf(look) }, background)
     if ('failed' in opened) {
       const inNewWindow = `opening it in a new window failed (${opened.failed})`
       return { reason: failed ? `${failed}, and ${inNewWindow}` : inNewWindow }
@@ -453,7 +482,7 @@ export class WebWindows extends EventEmitter<{ changed: [windows: WebWindow[]]; 
     window.extensionWindow = opened.windowKey
     const found = control.canControl ? await this.newBrowserWindow(before, window.address, browser) : undefined
     if (found) this.take(window, found)
-    this.own(window)
+    this.own(window, background)
     this.emitChanged()
     return { window: this.toWebWindow(window) }
   }
@@ -541,12 +570,15 @@ export class WebWindows extends EventEmitter<{ changed: [windows: WebWindow[]]; 
     return browserWindowTitle(raw, window.browser, this.profiles.get(window.browser))
   }
 
-  /** Adds a window to its sesh: listed, followed in its browser, tagged, and stepped back with the sesh. */
-  private own(window: Owned): void {
+  /**
+   * Adds a window to its sesh: listed, followed in its browser, tagged, and stepped back with the sesh, or in any case
+   * with `back`.
+   */
+  private own(window: Owned, back = false): void {
     this.windows.set(window.id, window)
     if (window.ref) this.watch(window, window.ref)
     if (this.openSeshes.has(window.seshId)) this.addTag(window)
-    if (window.ref && this.isSteppedBack(window.seshId)) this.options.control.stepBack(window.ref)
+    if (window.ref && (back || this.isSteppedBack(window.seshId))) this.options.control.stepBack(window.ref)
     this.updateTimers()
   }
 
@@ -608,7 +640,9 @@ export class WebWindows extends EventEmitter<{ changed: [windows: WebWindow[]]; 
 
   /** Opens a window the old way on a group's pages, owned by its sesh, where browser windows can be seen. */
   private async openOldWay(window: Owned, addresses: string[], bounds?: Rect): Promise<void> {
-    if (this.options.control.canControl && (await this.reopen(window, addresses, bounds))) this.own(window)
+    if (this.options.control.canControl && (await this.reopen(window, addresses, bounds))) {
+      this.own(window, this.options.doNotDisturb?.(window.seshId))
+    }
     this.emitChanged()
   }
 

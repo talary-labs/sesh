@@ -1,11 +1,14 @@
 import { describe, expect, it } from 'vitest'
 import {
   MAX_WRITE_LENGTH,
+  hostDoNotDisturb,
   parseAppFrame,
   parseHostFrame,
   parseTerminalList,
   type AppFrame,
   type HostFrame,
+  type HostSesh,
+  type SeshesFrame,
 } from './protocol'
 import { appProof, hostDecision, hostProof, proofMatches } from './handshake'
 import { LineReader, pieces } from './line-reader'
@@ -56,13 +59,15 @@ describe('parseAppFrame', () => {
             colour: 1,
             conversationId: 'c1',
             eventsFile: '/e.jsonl',
-            muted: false,
+            muted: true,
+            mutedUntil: 1_800_000_000_000,
             activity: 'background',
             keepAwake: true,
             waitUntil: 1_800_000_000_000,
           },
         ],
         quiet: true,
+        quietUntil: 1_800_000_000_000,
         claudeHome: '/claude',
         launch: { file: 'sesh.exe', args: ['.'], cwd: '/', env: { A: '1' } },
         updateWaiting: false,
@@ -95,6 +100,15 @@ describe('parseAppFrame', () => {
       json({ t: 'attach', id: 1, tabId: 's1' }),
       json({ t: 'tray', item: 'format-disk' }),
       json({ t: 'seshes', seshes: [{ id: 's1' }], quiet: false, claudeHome: '/c', updateWaiting: false }),
+      json({
+        t: 'seshes',
+        seshes: [],
+        quiet: true,
+        quietUntil: 'soon',
+        claudeHome: '/c',
+        updateWaiting: false,
+        launch: { file: 'sesh', args: [], cwd: '/', env: {} },
+      }),
       json({
         t: 'seshes',
         seshes: [],
@@ -215,5 +229,39 @@ describe('hostDecision', () => {
   it('keeps using a busy host of another build that speaks the same protocol, and asks about one that does not', () => {
     expect(hostDecision(ours, { protocol: 2, build: 'old' }, 1)).toBe('use')
     expect(hostDecision(ours, { protocol: 1, build: 'old' }, 1)).toBe('ask')
+  })
+})
+
+describe('hostDoNotDisturb', () => {
+  const sesh = (muted: boolean, mutedUntil?: number): HostSesh => ({
+    id: 's1',
+    title: 'Fix',
+    folder: '/w',
+    conversationId: 'c1',
+    eventsFile: '/e.jsonl',
+    muted,
+    ...(mutedUntil === undefined ? {} : { mutedUntil }),
+    activity: 'idle',
+  })
+  const frame = (quiet: boolean, quietUntil?: number): SeshesFrame => ({
+    t: 'seshes',
+    seshes: [],
+    quiet,
+    ...(quietUntil === undefined ? {} : { quietUntil }),
+    claudeHome: '/c',
+    launch: { file: 'sesh', args: [], cwd: '/', env: {} },
+    updateWaiting: false,
+  })
+
+  it('is on for all seshes or for the sesh itself, until its end time passes', () => {
+    expect(hostDoNotDisturb(frame(false), sesh(false), 1000)).toBe(false)
+    expect(hostDoNotDisturb(undefined, sesh(false), 1000)).toBe(false)
+    expect(hostDoNotDisturb(frame(true), sesh(false), 1000)).toBe(true)
+    expect(hostDoNotDisturb(frame(true, 2000), sesh(false), 1000)).toBe(true)
+    expect(hostDoNotDisturb(frame(true, 2000), sesh(false), 2000)).toBe(false)
+    expect(hostDoNotDisturb(frame(false), sesh(true), 1000)).toBe(true)
+    expect(hostDoNotDisturb(frame(false), sesh(true, 1500), 1000)).toBe(true)
+    expect(hostDoNotDisturb(frame(false), sesh(true, 1500), 1500)).toBe(false)
+    expect(hostDoNotDisturb(frame(true, 900), sesh(true, 1500), 1000)).toBe(true)
   })
 })

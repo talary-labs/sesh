@@ -1,5 +1,8 @@
-/** Why a sesh needs the user: a turn finished or failed, the agent asks or needs permission, or it stopped. */
-export type NotificationKind = 'done' | 'failed' | 'question' | 'permission' | 'ended'
+/**
+ * Why a sesh needs the user: a turn finished or failed, the agent asks or needs permission, or it stopped. During Do
+ * not disturb also: a page or file opened in the background, or is held until the user says yes.
+ */
+export type NotificationKind = 'done' | 'failed' | 'question' | 'permission' | 'ended' | 'opened' | 'held'
 
 /** One moment a sesh needed the user, as kept in the notification history. */
 export interface SeshNotification {
@@ -11,7 +14,7 @@ export interface SeshNotification {
   /** The sesh's colour (see `SESH_COLOURS`), when it had one. */
   colour?: number
   kind: NotificationKind
-  /** What the agent last said or asked, as plain text; empty when nothing could be read. */
+  /** What the agent last said or asked, or the page or file opened, as plain text; empty when nothing could be read. */
   preview: string
   /** When it happened, as an ISO time. */
   at: string
@@ -25,6 +28,8 @@ const KIND_TEXT: Record<NotificationKind, string> = {
   question: 'Asks you something',
   permission: 'Needs your permission',
   ended: 'Conversation ended unexpectedly',
+  opened: 'Opened in the background',
+  held: 'Waits for your yes to open',
 }
 
 /** What happened, in words. */

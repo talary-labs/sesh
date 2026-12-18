@@ -261,6 +261,20 @@ export class SeshApp {
     return this.page.getByRole('banner', { name: 'Shown sesh' })
   }
 
+  /** The Do not disturb control for all seshes, or the shown sesh's own: its button, its drop-down and its state. */
+  doNotDisturb(scope: 'all' | 'sesh') {
+    const control = this.header().locator(`[data-do-not-disturb="${scope}"]`)
+    return {
+      control,
+      button: control.getByRole('button', { name: /^Do not disturb / }),
+      /** Opens the drop-down and picks one of its items, such as "30 minutes" or "Turn off". */
+      choose: async (item: string): Promise<void> => {
+        await control.getByRole('button', { name: /^Choose how long/ }).click()
+        await control.getByRole('menu').getByText(item, { exact: true }).click()
+      },
+    }
+  }
+
   headerCloseButton() {
     return this.header().getByRole('button', { name: /^Close this sesh/ })
   }
@@ -734,9 +748,10 @@ export class FakeExtension {
 
   /**
    * Connects as the extension in Edge, once sesh listens for it. With `sesh`, it can open windows sesh asks for.
-   * `instance` names the browser run: another one stands for the browser started again.
+   * `instance` names the browser run: another one stands for the browser started again. `version` is the message
+   * version the extension speaks: 1 is one from before pages could open in the background.
    */
-  static async connect(dirs: TestDirs, sesh?: SeshApp, instance = 'e2eedge01'): Promise<FakeExtension> {
+  static async connect(dirs: TestDirs, sesh?: SeshApp, instance = 'e2eedge01', version = 2): Promise<FakeExtension> {
     const pipe = localPipePath('sesh-tabs', dirs.userData)
     let socket: Socket | undefined
     await expect
@@ -753,7 +768,7 @@ export class FakeExtension {
       )
       .toBe(true)
     const extension = new FakeExtension(socket as Socket, sesh)
-    extension.send({ type: 'hello', version: 1, browser: 'edge', instance })
+    extension.send({ type: 'hello', version, browser: 'edge', instance })
     return extension
   }
 
@@ -908,8 +923,9 @@ export class FakeExtension {
         return
       }
       windowId = window.id
-      for (const tab of window.tabs) tab.active = false
-      window.tabs.push({ id: tabId, title: site, url, active: true, groupId })
+      const active = message.background !== true
+      if (active) for (const tab of window.tabs) tab.active = false
+      window.tabs.push({ id: tabId, title: site, url, active, groupId })
     } else {
       windowId = this.nextId++
       groupId = this.nextId++
@@ -917,7 +933,7 @@ export class FakeExtension {
       await this.sesh?.page.evaluate((name) => window.sesh.web.testOpenWindow(name), site)
       this.windows.push({
         id: windowId,
-        focused: true,
+        focused: message.background !== true,
         tabs: [{ id: tabId, title: site, url, active: true, groupId }],
         groups: [{ id: groupId, title: look.title, color: look.color, collapsed: false }],
       })

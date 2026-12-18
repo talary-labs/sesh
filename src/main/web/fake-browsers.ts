@@ -18,6 +18,7 @@ export function createFakeWebWindows(
   tabs?: BrowserTabs,
   warn?: (message: string) => void,
   notice?: (message: string) => void,
+  doNotDisturb?: (seshId: string) => boolean,
 ): {
   web: WebWindows
   edge: FakeBrowserWindowControl
@@ -30,6 +31,7 @@ export function createFakeWebWindows(
   const web = new WebWindows({
     ...(warn ? { warn } : {}),
     ...(notice ? { notice } : {}),
+    ...(doNotDisturb ? { doNotDisturb } : {}),
     control: edge,
     findBrowser: (browser) => {
       if (!fakeBrowsers(process.env).includes(browser)) return undefined

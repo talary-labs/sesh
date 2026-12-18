@@ -554,6 +554,13 @@ The owner's requests while using sesh day to day, newest last. Each is discussed
       text was never shown: 212 times in 2000 on the owner's PC when measured directly. sesh now reads a file again
       at each look for 2 s after its last change, whatever its times say.
 
+58. **Release notes carry a type** (owner's words, 2026-12-18: "The release log should include the type at the start
+    in the list e.g Fix, Feature, Improvement"; done in `release-note-types`). Every entry of the release notes is a
+    Feature, an Improvement or a Fix, and What's new shows that as a label at the start of the entry and beside the
+    note's title. Fixes are listed too, each with a short note and a picture only when there is something to see;
+    the fixes of 1.0.26, 1.0.33, 1.0.36, 1.0.37 and 1.0.38 got theirs. An entry with no type or an unknown one is
+    left out, and a test fails before that ships. A change with nothing for a user still has no note.
+
 ## Ideas, not planned yet
 
 - **A slower close test** (2026-11-17). `active-seshes.spec.ts` "closing sesh and stopping the seshes" went from 3.5 s

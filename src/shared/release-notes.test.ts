@@ -18,7 +18,13 @@ import {
 
 const release = (version: string, ...files: string[]): NoteRelease => ({
   version,
-  features: files.map((file) => ({ version, title: file, file: `${file}.md`, summary: `About ${file}` })),
+  features: files.map((file) => ({
+    version,
+    type: 'Feature' as const,
+    title: file,
+    file: `${file}.md`,
+    summary: `About ${file}`,
+  })),
 })
 
 describe('the paths and addresses of the notes', () => {
@@ -150,7 +156,7 @@ describe('which feature the dialog opens on', () => {
 })
 
 describe('the index', () => {
-  const feature = { title: 'Split view', file: 'split-view.md', summary: 'Seshes side by side.' }
+  const feature = { type: 'Feature', title: 'Split view', file: 'split-view.md', summary: 'Seshes side by side.' }
 
   it('reads releases and their features, with the mark of one that changed something', () => {
     const parsed = parseNotesIndex({
@@ -177,6 +183,28 @@ describe('the index', () => {
     expect(parsed).toEqual([{ version: '1.0.30', features: [{ version: '1.0.30', ...feature }] }])
   })
 
+  it('reads each of the three types, and no other', () => {
+    const typed = (type: unknown, file: string) => ({ ...feature, type, file })
+    const parsed = parseNotesIndex({
+      releases: [
+        {
+          version: '1.0.30',
+          features: [
+            typed('Feature', 'a.md'),
+            typed('Improvement', 'b.md'),
+            typed('Fix', 'c.md'),
+            typed('New', 'd.md'),
+          ],
+        },
+      ],
+    })
+    expect(parsed?.[0]?.features.map(({ type, file }) => [type, file])).toEqual([
+      ['Feature', 'a.md'],
+      ['Improvement', 'b.md'],
+      ['Fix', 'c.md'],
+    ])
+  })
+
   it('is no index when it is not a list of releases', () => {
     for (const bad of [null, 'x', 7, {}, { releases: 'none' }, []]) expect(parseNotesIndex(bad)).toBeUndefined()
   })
@@ -196,6 +224,9 @@ describe('the index', () => {
             { ...feature, title: '' },
             { ...feature, summary: 7 },
             { ...feature, title: 'x'.repeat(400) },
+            { ...feature, file: 'untyped.md', type: undefined },
+            { ...feature, file: 'unknown.md', type: 'Bugfix' },
+            { ...feature, file: 'lower.md', type: 'fix' },
             'not a feature',
           ],
         },
@@ -214,13 +245,16 @@ describe('the index', () => {
       '',
       '## 1.0.32',
       '',
-      '- [Do not disturb button](1.0.32/do-not-disturb-button.md) (changed): the button shows only its',
+      '- **Improvement:** [Do not disturb button](1.0.32/do-not-disturb-button.md) (changed): the button shows only its',
       '  icon while it is off.',
       '',
       '## 1.0.30',
       '',
-      '- [Split view](1.0.30/split-view.md): seshes side by side.',
-      '- [Other](1.0.30/other.md) (replaces Quiet mode and Mute): another one.',
+      '- **Feature:** [Split view](1.0.30/split-view.md): seshes side by side.',
+      '- **Fix:** [A fix](1.0.30/a-fix.md): it works again.',
+      '- **Bugfix:** [No such type](1.0.30/no-type.md): left out.',
+      '- [Untyped](1.0.30/untyped.md): left out.',
+      '- **Feature:** [Other](1.0.30/other.md) (replaces Quiet mode and Mute): another one.',
     ].join('\n')
     expect(parseNotesReadme(readme)).toEqual([
       {
@@ -228,6 +262,7 @@ describe('the index', () => {
         features: [
           {
             version: '1.0.32',
+            type: 'Improvement',
             title: 'Do not disturb button',
             file: 'do-not-disturb-button.md',
             summary: 'the button shows only its icon while it is off.',
@@ -238,9 +273,17 @@ describe('the index', () => {
       {
         version: '1.0.30',
         features: [
-          { version: '1.0.30', title: 'Split view', file: 'split-view.md', summary: 'seshes side by side.' },
           {
             version: '1.0.30',
+            type: 'Feature',
+            title: 'Split view',
+            file: 'split-view.md',
+            summary: 'seshes side by side.',
+          },
+          { version: '1.0.30', type: 'Fix', title: 'A fix', file: 'a-fix.md', summary: 'it works again.' },
+          {
+            version: '1.0.30',
+            type: 'Feature',
             title: 'Other',
             file: 'other.md',
             summary: 'another one.',

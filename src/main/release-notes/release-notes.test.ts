@@ -15,9 +15,18 @@ const PNG = png('picture')
 
 const INDEX = {
   releases: [
-    { version: '1.0.32', features: [{ title: 'Newer', file: 'newer.md', summary: 'Not installed yet.' }] },
-    { version: '1.0.30', features: [{ title: 'Split view', file: 'split-view.md', summary: 'Side by side.' }] },
-    { version: '1.0.25', features: [{ title: 'Quiet', file: 'quiet.md', summary: 'No noise.', changed: 'changed' }] },
+    {
+      version: '1.0.32',
+      features: [{ type: 'Feature', title: 'Newer', file: 'newer.md', summary: 'Not installed yet.' }],
+    },
+    {
+      version: '1.0.30',
+      features: [{ type: 'Feature', title: 'Split view', file: 'split-view.md', summary: 'Side by side.' }],
+    },
+    {
+      version: '1.0.25',
+      features: [{ type: 'Feature', title: 'Quiet', file: 'quiet.md', summary: 'No noise.', changed: 'changed' }],
+    },
   ],
 }
 

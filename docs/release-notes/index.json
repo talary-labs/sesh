@@ -1,9 +1,54 @@
 {
   "releases": [
     {
+      "version": "1.0.39",
+      "features": [
+        {
+          "type": "Improvement",
+          "title": "Release notes show their type",
+          "file": "release-notes-show-their-type.md",
+          "summary": "each entry says whether it is a feature, an improvement or a fix, and fixes are listed too."
+        }
+      ]
+    },
+    {
+      "version": "1.0.38",
+      "features": [
+        {
+          "type": "Fix",
+          "title": "A quick second save shows in a Markdown tab",
+          "file": "quick-second-save-shows.md",
+          "summary": "a file saved twice within a moment, to the same size, no longer keeps showing its first text."
+        }
+      ]
+    },
+    {
+      "version": "1.0.37",
+      "features": [
+        {
+          "type": "Fix",
+          "title": "Code the agent left running counts as background work",
+          "file": "code-left-running-counts.md",
+          "summary": "a sesh whose agent left code running no longer looks free, and the PC stays awake for it."
+        }
+      ]
+    },
+    {
+      "version": "1.0.36",
+      "features": [
+        {
+          "type": "Fix",
+          "title": "The sesh background process closes without failing",
+          "file": "background-process-closes-cleanly.md",
+          "summary": "on Windows it no longer fails as it closes after \"Stop them\" or Quit from the tray."
+        }
+      ]
+    },
+    {
       "version": "1.0.34",
       "features": [
         {
+          "type": "Feature",
           "title": "What's new",
           "file": "whats-new.md",
           "summary": "the release notes inside sesh, with their pictures, and a dot on Help after an update."
@@ -11,9 +56,21 @@
       ]
     },
     {
+      "version": "1.0.33",
+      "features": [
+        {
+          "type": "Fix",
+          "title": "The screen is drawn again after a restart, also on a busy PC",
+          "file": "screen-drawn-again-on-a-busy-pc.md",
+          "summary": "a sesh that kept running no longer stays drawn out of place when sesh starts again."
+        }
+      ]
+    },
+    {
       "version": "1.0.32",
       "features": [
         {
+          "type": "Improvement",
           "title": "Do not disturb button",
           "file": "do-not-disturb-button.md",
           "summary": "the button for all seshes shows only its icon while it is off.",
@@ -25,6 +82,7 @@
       "version": "1.0.31",
       "features": [
         {
+          "type": "Feature",
           "title": "Floating splits",
           "file": "floating-splits.md",
           "summary": "a split in a window of its own, on any screen, docked back when you are done."
@@ -35,6 +93,7 @@
       "version": "1.0.30",
       "features": [
         {
+          "type": "Feature",
           "title": "Split view",
           "file": "split-view.md",
           "summary": "two to six seshes side by side, in columns or tiled, with one pane maximised when you want it."
@@ -42,9 +101,21 @@
       ]
     },
     {
+      "version": "1.0.26",
+      "features": [
+        {
+          "type": "Fix",
+          "title": "Only real work counts as background work",
+          "file": "only-real-work-counts.md",
+          "summary": "a helper that waits for work and a watch on a page no longer show a sesh as working."
+        }
+      ]
+    },
+    {
       "version": "1.0.25",
       "features": [
         {
+          "type": "Feature",
           "title": "Do not disturb",
           "file": "do-not-disturb.md",
           "summary": "no notifications and no windows coming forward for a while, and a list of what arrived when it ends.",

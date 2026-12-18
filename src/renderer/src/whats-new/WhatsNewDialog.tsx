@@ -10,6 +10,7 @@ import {
   notePictureUrl,
   picturePath,
   type NoteEntry,
+  type NoteType,
   type WhatsNew,
 } from '../../../shared/release-notes'
 import { quietly } from '../actions'
@@ -26,6 +27,22 @@ const REMARK_PLUGINS = [remarkGfm]
 interface LoadedPage {
   key: string
   text: string | null
+}
+
+/** What each type of entry is, for its tooltip. */
+const TYPE_MEANS: Record<NoteType, string> = {
+  Feature: 'something new',
+  Improvement: 'something that was there and is better now',
+  Fix: 'something that went wrong and is put right',
+}
+
+/** The small label saying what an entry is. Its words tell the types apart; its look only helps. */
+function TypeLabel({ type }: { type: NoteType }) {
+  return (
+    <span className={styles.type} data-note-type={type}>
+      {type}
+    </span>
+  )
 }
 
 function openLink(address: string): void {
@@ -130,14 +147,14 @@ export function WhatsNewDialog({ onClose }: { onClose: () => void }) {
           <Button
             icon={ArrowLeft}
             label="Previous"
-            tooltip="Show the feature before this one in the list (Left arrow)"
+            tooltip="Show the note before this one in the list (Left arrow)"
             disabled={entries.length < 2}
             onClick={() => go(-1)}
           />
           <Button
             icon={ArrowRight}
             label="Next"
-            tooltip="Show the next feature in the list (Right arrow)"
+            tooltip="Show the next note in the list (Right arrow)"
             disabled={entries.length < 2}
             onClick={() => go(1)}
           />
@@ -150,7 +167,7 @@ export function WhatsNewDialog({ onClose }: { onClose: () => void }) {
         {loaded?.state === 'unavailable' && <Unavailable />}
         {loaded?.state === 'shown' && (
           <>
-            <nav className={styles.list} aria-label="Features, by release" data-whats-new-list>
+            <nav className={styles.list} aria-label="Release notes, by release" data-whats-new-list>
               {loaded.releases.map((release) => (
                 <section key={release.version} aria-label={`Release ${release.version}`}>
                   <h3 className={styles.release}>{release.version}</h3>
@@ -164,12 +181,13 @@ export function WhatsNewDialog({ onClose }: { onClose: () => void }) {
                         aria-current={key === chosenKey}
                         data-note={key}
                         data-new={isNew(entry)}
-                        title={`${entry.title}: ${entry.summary}${entry.changed ? `\nThis one ${entry.changed === 'changed' ? 'changed how something works' : entry.changed}` : ''}${isNew(entry) ? '\nNot looked at yet' : ''}`}
+                        title={`${entry.type}, ${TYPE_MEANS[entry.type]}. ${entry.title}: ${entry.summary}${entry.changed ? `\nThis one ${entry.changed === 'changed' ? 'changed how something works' : entry.changed}` : ''}${isNew(entry) ? '\nNot looked at yet' : ''}`}
                         // The chosen entry takes the keyboard as the dialog opens, so the arrow keys work at once.
                         autoFocus={key === chosenKey}
                         onClick={() => choose(entry)}
                       >
                         <span className={styles.entryLine}>
+                          <TypeLabel type={entry.type} />
                           <span className={styles.entryTitle}>{entry.title}</span>
                           {isNew(entry) && <span className={styles.newDot} aria-label="Not looked at yet" />}
                         </span>
@@ -192,7 +210,7 @@ export function WhatsNewDialog({ onClose }: { onClose: () => void }) {
                   <Markdown
                     remarkPlugins={REMARK_PLUGINS}
                     urlTransform={safeUrl}
-                    components={pageParts(chosen.version, setLarge)}
+                    components={pageParts(chosen, setLarge)}
                   >
                     {shownPage.text}
                   </Markdown>
@@ -252,8 +270,18 @@ function NotesLink() {
  * How the parts of a page that can act are drawn: a web link opens in the browser, any other link is plain text, and
  * only the page's own pictures are loaded.
  */
-function pageParts(version: string, showLarge: (picture: { source: string; alt: string }) => void): Components {
+function pageParts(
+  { version, type }: NoteEntry,
+  showLarge: (picture: { source: string; alt: string }) => void,
+): Components {
   return {
+    // The page's title, with what the note is beside it.
+    h1: ({ children }) => (
+      <h1 className={styles.title}>
+        <TypeLabel type={type} />
+        <span>{children}</span>
+      </h1>
+    ),
     a: ({ href, children }) => {
       const target = linkTarget(href, '')
       if (target.kind !== 'web') return <span>{children}</span>

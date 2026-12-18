@@ -1,7 +1,17 @@
-/** One feature of a release: a page of the release notes. */
+/** What an entry is, in the words the indexes and the dialog use, in the order a release's kinds are told apart. */
+export const NOTE_TYPES = ['Feature', 'Improvement', 'Fix'] as const
+export type NoteType = (typeof NOTE_TYPES)[number]
+
+/** The type an index names, or undefined when it names none of them. */
+export function noteType(value: unknown): NoteType | undefined {
+  return NOTE_TYPES.find((type) => type === value)
+}
+
+/** One entry of a release: a page of the release notes. */
 export interface NoteEntry {
   /** The release it shipped in, such as "1.0.30". */
   version: string
+  type: NoteType
   title: string
   /** The page's file name in the release's folder, such as "split-view.md". */
   file: string
@@ -135,7 +145,7 @@ function shortText(value: unknown): string | undefined {
 
 /**
  * The releases an index file lists, or undefined when it is not an index. Entries that are not what an index holds
- * (a version that is no version, a file that is no page of the notes) are left out.
+ * (a version that is no version, a file that is no page of the notes, a type that is none of the types) are left out.
  */
 export function parseNotesIndex(value: unknown): NoteRelease[] | undefined {
   if (typeof value !== 'object' || value === null) return undefined
@@ -154,10 +164,11 @@ export function parseNotesIndex(value: unknown): NoteRelease[] | undefined {
       if (typeof feature !== 'object' || feature === null) return []
       const { title, file, summary, changed } = feature as Record<string, unknown>
       const [name, line, mark] = [shortText(title), shortText(summary), shortText(changed)]
-      if (!name || !line || typeof file !== 'string' || !isNotesPath(notePath(version, file))) return []
+      const type = noteType((feature as Record<string, unknown>).type)
+      if (!type || !name || !line || typeof file !== 'string' || !isNotesPath(notePath(version, file))) return []
       if (!file.endsWith('.md') || pages.has(notePath(version, file))) return []
       pages.add(notePath(version, file))
-      return [{ version, title: name, file, summary: line, ...(mark ? { changed: mark } : {}) }]
+      return [{ version, type, title: name, file, summary: line, ...(mark ? { changed: mark } : {}) }]
     })
     return entries.length > 0 ? [{ version, features: entries }] : []
   })
@@ -165,7 +176,7 @@ export function parseNotesIndex(value: unknown): NoteRelease[] | undefined {
 
 /**
  * The releases the index page for people (README.md) lists, read from its headings and list items, so a test can hold
- * it against the index file.
+ * it against the index file. An item starts with its type in bold, such as `- **Fix:** [Title](1.0.36/page.md): ...`.
  */
 export function parseNotesReadme(text: string): NoteRelease[] {
   const releases: NoteRelease[] = []
@@ -177,13 +188,16 @@ export function parseNotesReadme(text: string): NoteRelease[] {
       releases.push({ version: heading[1], features: [] })
       continue
     }
-    const item = /^- \[([^\]]+)\]\(([^)]+)\)(?: \(([^)]+)\))?: (.+)$/.exec(line)
+    const item = /^- \*\*([A-Za-z]+):\*\* \[([^\]]+)\]\(([^)]+)\)(?: \(([^)]+)\))?: (.+)$/.exec(line)
     const release = releases.at(-1)
     if (!item || !release) continue
-    const [, title = '', link = '', changed, summary = ''] = item
+    const [, named, title = '', link = '', changed, summary = ''] = item
+    const type = noteType(named)
+    if (!type) continue
     const file = link.startsWith(`${release.version}/`) ? link.slice(release.version.length + 1) : link
     release.features.push({
       version: release.version,
+      type,
       title,
       file,
       summary: summary.trim(),

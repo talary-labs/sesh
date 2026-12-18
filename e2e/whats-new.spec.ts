@@ -4,14 +4,14 @@ import type { Page } from '@playwright/test'
 import { RELEASE_NOTES_DIR, expect, launchSesh, test, type SeshApp } from './harness'
 
 interface IndexFile {
-  releases: { version: string; features: { title: string; file: string }[] }[]
+  releases: { version: string; features: { type: string; title: string; file: string }[] }[]
 }
 
-/** The features the repo's release notes list, newest first, as the dialog goes through them. */
-function features(): { version: string; title: string; key: string }[] {
+/** The entries the repo's release notes list, newest first, as the dialog goes through them. */
+function features(): { version: string; type: string; title: string; key: string }[] {
   const index = JSON.parse(readFileSync(path.join(RELEASE_NOTES_DIR, 'index.json'), 'utf8')) as IndexFile
   return index.releases.flatMap(({ version, features: listed }) =>
-    listed.map(({ title, file }) => ({ version, title, key: `${version}/${file}` })),
+    listed.map(({ type, title, file }) => ({ version, type, title, key: `${version}/${file}` })),
   )
 }
 
@@ -77,14 +77,20 @@ test('What’s new opens from Help on the newest feature, goes through the featu
   )
   await expect(entry(sesh.page, newest.key)).toHaveAttribute('aria-current', 'true')
   await expect(entry(sesh.page, second.key)).toHaveAttribute('data-new', 'true')
+  // Every entry starts with its type, in words, and its tooltip says what the type means.
+  await expect(whatsNew.locator('[data-note] [data-note-type]')).toHaveText(all.map(({ type }) => type))
+  for (const type of ['Feature', 'Improvement', 'Fix']) expect(all.some((one) => one.type === type)).toBe(true)
+  await expect(entry(sesh.page, newest.key)).toHaveText(new RegExp(`^${newest.type}${newest.title}`))
+  await expect(entry(sesh.page, newest.key)).toHaveAttribute('title', new RegExp(`^${newest.type}, `))
   await pageShown(sesh.page, newest.key)
   await expect(whatsNew.locator('[data-whats-new-page] h1')).toBeVisible()
+  await expect(whatsNew.locator('[data-whats-new-page] h1 [data-note-type]')).toHaveText(newest.type)
   await expect(whatsNew.locator('[data-whats-new-position]')).toHaveText(`1 of ${all.length}`)
   await sesh.page.screenshot({ path: test.info().outputPath('whats-new.png') })
 
   // Next and Previous, by button and by arrow key, and a click in the list.
   const next = whatsNew.getByRole('button', { name: 'Next', exact: true })
-  await expect(next).toHaveAttribute('title', 'Show the next feature in the list (Right arrow)')
+  await expect(next).toHaveAttribute('title', 'Show the next note in the list (Right arrow)')
   await next.click()
   await expect(entry(sesh.page, second.key)).toHaveAttribute('aria-current', 'true')
   await pageShown(sesh.page, second.key)
@@ -94,6 +100,15 @@ test('What’s new opens from Help on the newest feature, goes through the featu
   const last = all.at(-1) ?? newest
   await expect(entry(sesh.page, last.key)).toHaveAttribute('aria-current', 'true')
   await whatsNew.getByRole('button', { name: 'Previous', exact: true }).click()
+  // A fix has a short note, with its type beside the title and no picture.
+  const fix = all.find(({ key }) => key.endsWith('/background-process-closes-cleanly.md'))
+  if (!fix) throw new Error('the repo has no note of that fix')
+  await entry(sesh.page, fix.key).click()
+  await pageShown(sesh.page, fix.key)
+  await expect(whatsNew.locator('[data-whats-new-page] h1 [data-note-type]')).toHaveText('Fix')
+  await expect(whatsNew.locator('[data-whats-new-page] article')).toContainText('This is fixed.')
+  await expect(whatsNew.locator('[data-whats-new-page] img')).toHaveCount(0)
+  await sesh.page.screenshot({ path: test.info().outputPath('whats-new-a-fix.png') })
   const withPicture = all.find(({ key }) => key.endsWith('/split-view.md')) ?? second
   await entry(sesh.page, withPicture.key).click()
   await pageShown(sesh.page, withPicture.key)
@@ -122,12 +137,12 @@ test('What’s new shows only what the installed version has, marks an update, a
   dirs,
 }) => {
   const all = features()
-  const older = all.filter(({ version }) => version === '1.0.25' || version === '1.0.30')
+  const older = all.filter(({ version }) => Number(version.split('.')[2]) <= 30)
   const first = await launchSesh(dirs, undefined, { SESH_FAKE_VERSION: '1.0.30' })
   await openWhatsNew(first)
   await expect(dialog(first.page).locator('[data-note]')).toHaveCount(older.length)
   await expect(dialog(first.page).locator('[data-note^="1.0.31/"]')).toHaveCount(0)
-  const shown = older[0]?.key ?? ''
+  const shown = older.find(({ version }) => version === '1.0.30')?.key ?? ''
   await pageShown(first.page, shown)
   await first.page.keyboard.press('Escape')
   await expect(helpButton(first)).toHaveAttribute('data-whats-new', 'false')

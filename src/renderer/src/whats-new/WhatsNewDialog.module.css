@@ -7,7 +7,7 @@
 }
 
 .list {
-  flex: 0 0 230px;
+  flex: 0 0 300px;
   overflow: auto;
   padding-right: 4px;
   border-right: 1px solid var(--border);
@@ -55,16 +55,62 @@
 
 .entryLine {
   display: flex;
-  align-items: center;
+  align-items: baseline;
   gap: 6px;
 }
 
 .entryTitle {
   flex: 1;
   min-width: 0;
-  overflow: hidden;
+}
+
+/* What an entry is. The word says it; the look differs too: filled, outlined, dashed. */
+.type {
+  flex-shrink: 0;
+  padding: 0 5px;
+  border: 1px solid var(--accent);
+  border-radius: 8px;
+  color: var(--accent);
+  font-size: 10px;
+  font-weight: 600;
+  line-height: 15px;
+  letter-spacing: 0.02em;
+  text-transform: uppercase;
   white-space: nowrap;
-  text-overflow: ellipsis;
+}
+
+.type[data-note-type='Feature'] {
+  background: var(--accent);
+  color: var(--accent-text);
+}
+
+.type[data-note-type='Fix'] {
+  border-style: dashed;
+  border-color: var(--text-muted);
+  color: var(--text-muted);
+}
+
+.entry[aria-current='true'] .type {
+  border-color: currentcolor;
+  background: none;
+  color: inherit;
+}
+
+.entry[aria-current='true'] .type[data-note-type='Feature'] {
+  background: var(--accent-text);
+  color: var(--accent);
+}
+
+.title {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 10px;
+}
+
+.title .type {
+  font-size: 11px;
+  line-height: 18px;
 }
 
 /* Says, in full under the title, that the feature changed or removed something. */

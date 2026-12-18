@@ -2,7 +2,14 @@ import { execFileSync } from 'node:child_process'
 import { existsSync, readFileSync } from 'node:fs'
 import path from 'node:path'
 import { describe, expect, it } from 'vitest'
-import { allEntries, compareVersions, parseNotesIndex, parseNotesReadme, picturePath } from '../../shared/release-notes'
+import {
+  NOTE_TYPES,
+  allEntries,
+  compareVersions,
+  parseNotesIndex,
+  parseNotesReadme,
+  picturePath,
+} from '../../shared/release-notes'
 
 const notes = path.join(__dirname, '../../../docs/release-notes')
 
@@ -11,6 +18,19 @@ describe('the release notes in this repo', () => {
 
   it('has an index file that lists exactly what the index page for people lists', () => {
     expect(index).toEqual(parseNotesReadme(readFileSync(path.join(notes, 'README.md'), 'utf8')))
+  })
+
+  it('gives every entry one of the three types, in both indexes, so none is left out for its type', () => {
+    const raw = JSON.parse(readFileSync(path.join(notes, 'index.json'), 'utf8')) as {
+      releases: { features: { type?: string }[] }[]
+    }
+    const listed = raw.releases.flatMap(({ features }) => features)
+    expect(listed.map(({ type }) => type).filter((type) => !NOTE_TYPES.some((known) => known === type))).toEqual([])
+    expect(allEntries(index ?? [])).toHaveLength(listed.length)
+    // Every list item below a release of the index page for people is an entry too.
+    const readme = readFileSync(path.join(notes, 'README.md'), 'utf8')
+    const items = readme.slice(readme.indexOf('\n## ')).match(/^- /gm) ?? []
+    expect(allEntries(parseNotesReadme(readme))).toHaveLength(items.length)
   })
 
   it('lists releases newest first', () => {

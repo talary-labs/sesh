@@ -1,6 +1,17 @@
 {
   "releases": [
     {
+      "version": "1.0.44",
+      "features": [
+        {
+          "type": "Fix",
+          "title": "The sesh background process ends after \"Stop them\" on Linux",
+          "file": "background-process-ends-on-linux.md",
+          "summary": "on Linux it no longer stays running after \"Stop them\" or Quit from the tray."
+        }
+      ]
+    },
+    {
       "version": "1.0.41",
       "features": [
         {

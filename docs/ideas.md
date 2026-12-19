@@ -592,8 +592,10 @@ The owner's requests while using sesh day to day, newest last. Each is discussed
       after the host ran terminals (entry 55); on Linux it seems not to end. The host now ends its own process at
       once on every system, and the test ends a host that stayed, so one failure cannot slow the rest of a run.
       Not proven: how long the host stayed, and that it was what slowed the run. A user on Linux could have had
-      the background process stay after Stop them or Quit from the tray; a release note waits for a Linux run that
-      shows the fix.
+      the background process stay after Stop them or Quit from the tray. The nightly run of 2026-12-19 on the
+      merged change showed the fix on Linux, and the release note is under 1.0.44.
+    - Left: that Linux run took 5.4 minutes, against 4.1 before. Not looked into. Four screens are started for two
+      workers, which may be part of it.
 
 ## Ideas, not planned yet
 

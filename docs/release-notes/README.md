@@ -19,6 +19,11 @@ the change is merged. The number is checked just before the merge, and a test fa
 than the code it is in. When a release was never published because its build failed, its notes move to the folder of
 the next published release.
 
+## 1.0.44
+
+- **Fix:** [The sesh background process ends after "Stop them" on Linux](1.0.44/background-process-ends-on-linux.md):
+  on Linux it no longer stays running after "Stop them" or Quit from the tray.
+
 ## 1.0.41
 
 - **Feature:** [Bookmarks panel](1.0.41/pages-panel.md): the pages you use, by site, from your bookmarks, favourites

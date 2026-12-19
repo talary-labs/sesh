@@ -111,7 +111,8 @@ export class BrowserHistory {
       try {
         for (const entry of readdirSync(dir)) {
           const full = path.join(dir, entry)
-          if (name.test(entry) && Date.now() - statSync(full).mtimeMs >= olderThanMs) {
+          // A file's time can read a little ahead of the clock, so no age is asked for when any age will do.
+          if (name.test(entry) && (olderThanMs === 0 || Date.now() - statSync(full).mtimeMs >= olderThanMs)) {
             rmSync(full, { recursive: true, force: true })
           }
         }

@@ -1,19 +1,14 @@
 {
   "releases": [
     {
-      "version": "1.0.48",
+      "version": "1.0.49",
       "features": [
         {
           "type": "Fix",
           "title": "A panel can be stacked above a group of tabs again",
           "file": "stack-above-a-group-of-tabs.md",
           "summary": "the top edge of the tabs stacks a panel above the group."
-        }
-      ]
-    },
-    {
-      "version": "1.0.47",
-      "features": [
+        },
         {
           "type": "Fix",
           "title": "A Markdown tab follows its file when reading it is slow",

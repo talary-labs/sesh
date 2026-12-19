@@ -86,14 +86,57 @@ export async function box(locator: Locator): Promise<{ x: number; y: number; wid
   return found
 }
 
+interface PointerSeen {
+  type: string
+  x: number
+  y: number
+}
+
+/** Starts keeping where the page sees the pointer, so a drag that did not start can say what moved it. */
+async function watchPointer(page: Page): Promise<void> {
+  await page.evaluate(() => {
+    const kept = window as unknown as { pointerSeen?: PointerSeen[]; pointerWatched?: boolean }
+    kept.pointerSeen = []
+    if (kept.pointerWatched) return
+    kept.pointerWatched = true
+    for (const type of ['mousemove', 'dragstart', 'dragover', 'dragend', 'mouseleave'] as const) {
+      const keep = (event: MouseEvent): void =>
+        void kept.pointerSeen?.push({ type, x: event.clientX, y: event.clientY })
+      window.addEventListener(type, keep, true)
+    }
+  })
+}
+
+/**
+ * Why a drag from `start` did not begin, as far as the pointer tells: the test moves it 12 pixels down and right, so
+ * a move seen anywhere else came from outside the test, as when the screen's own pointer rests on the test's window.
+ */
+async function pointerReport(page: Page, start: { x: number; y: number }): Promise<string> {
+  const seen = await page.evaluate(() => (window as unknown as { pointerSeen?: PointerSeen[] }).pointerSeen ?? [])
+  const fromOutside = seen.filter(({ type, x, y }) => {
+    const [right, down] = [x - start.x, y - start.y]
+    return type === 'mousemove' && (right < -2 || right > 14 || down < -2 || down > 14 || Math.abs(right - down) > 3)
+  })
+  const told = seen.map(({ type, x, y }) => `${type} ${Math.round(x)},${Math.round(y)}`).join('; ')
+  return fromOutside.length > 0
+    ? `The drag did not start: the pointer was moved from outside the test. The page saw: ${told}`
+    : `The drag did not start. The page saw: ${told || 'no pointer move'}`
+}
+
 /** Drags `source` and drops it on the middle of `target`, which may show only once the drag has started. */
 export async function dragOnto(sesh: SeshApp, source: Locator, target: Locator, drop = true): Promise<void> {
   const from = await box(source)
-  await sesh.page.mouse.move(from.x + from.width / 2, from.y + from.height / 2)
+  const start = { x: from.x + from.width / 2, y: from.y + from.height / 2 }
+  await sesh.page.mouse.move(start.x, start.y)
+  await watchPointer(sesh.page)
   await sesh.page.mouse.down()
   // The first moves start the drag.
-  await sesh.page.mouse.move(from.x + from.width / 2 + 12, from.y + from.height / 2 + 12, { steps: 4 })
-  await expect(target).toBeVisible()
+  await sesh.page.mouse.move(start.x + 12, start.y + 12, { steps: 4 })
+  await expect(target)
+    .toBeVisible()
+    .catch(async (error: unknown) => {
+      throw new Error(`${await pointerReport(sesh.page, start)}\n${String(error)}`)
+    })
   const to = await box(target)
   await sesh.page.mouse.move(to.x + to.width / 2, to.y + to.height / 2, { steps: 6 })
   // One more move once the pointer is there, as a drag over a place that was just drawn can miss its first moves.

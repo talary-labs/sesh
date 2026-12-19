@@ -30,12 +30,8 @@ try {
   cmd.exe /c "npx electron-vite build >> $log 2>&1"
   if ($LASTEXITCODE -ne 0) { throw "build failed with $LASTEXITCODE" }
 
-  # Windows tells the window under the pointer whenever a window opens or closes over it. With the sandbox's pointer
-  # resting on the tests' windows, that cancels a test's mouse drag between the press and the move, so it rests off them.
-  Add-Type -AssemblyName System.Windows.Forms
-  $screen = [System.Windows.Forms.Screen]::PrimaryScreen.Bounds
-  [System.Windows.Forms.Cursor]::Position = New-Object System.Drawing.Point(($screen.Right - 1), ($screen.Bottom - 1))
-  Step "screen $($screen.Width)x$($screen.Height), pointer at $([System.Windows.Forms.Cursor]::Position)"
+  # The pointer rests off the tests' windows, where a window opening under it would move it for a test.
+  Step (& (Join-Path $Work 'scripts\rest-pointer.ps1'))
 
   Step 'running the tests'
   $env:PLAYWRIGHT_JSON_OUTPUT_NAME = Join-Path $Results 'results.json'

@@ -1,6 +1,17 @@
 {
   "releases": [
     {
+      "version": "1.0.47",
+      "features": [
+        {
+          "type": "Fix",
+          "title": "A Markdown tab follows its file when reading it is slow",
+          "file": "markdown-tab-follows-slow-reads.md",
+          "summary": "a tab no longer stops following its file on a slow drive or a busy PC."
+        }
+      ]
+    },
+    {
       "version": "1.0.46",
       "features": [
         {

@@ -151,6 +151,9 @@ test('a turn that finishes in another pane of the shown split is seen: no notifi
   await sesh.activeEntry(a).click()
   await expect(sesh.page.locator(`section[data-pane][data-sesh-id="${b}"]`)).toBeVisible()
 
+  // Only a window with the keyboard shows a sesh as looked at.
+  await sesh.hasKeyboard()
+
   // b is in view beside a; c is not.
   finishTurn(sesh, b, 'Done in the other pane.')
   finishTurn(sesh, c, 'Done out of view.')

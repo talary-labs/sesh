@@ -377,6 +377,16 @@ export class SeshApp {
     )
   }
 
+  /**
+   * Says that sesh's windows have the keyboard, for a test of what sesh does while the user looks at a sesh. The
+   * window of a test running beside this one can take the real keyboard at any moment.
+   */
+  async hasKeyboard(): Promise<void> {
+    await this.app.evaluate(({ BrowserWindow }) => {
+      BrowserWindow.prototype.isFocused = () => true
+    })
+  }
+
   /** Types into the shown sesh's terminal, as the user would. */
   async type(text: string): Promise<void> {
     await this.page.keyboard.type(text)

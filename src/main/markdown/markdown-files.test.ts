@@ -113,6 +113,30 @@ describe('MarkdownFiles', { timeout: 15_000 }, () => {
     )
   })
 
+  it('follows a file while its reads take longer than the time between them', async () => {
+    const file = path.join(tempDir(), 'plan.md')
+    writeFileSync(file, '# One')
+    // Each read takes 60 ms and the next starts after 10: a read is always still under way when the next starts.
+    const slowly: typeof readMarkdown = async (...args) => {
+      await new Promise((resolve) => setTimeout(resolve, 60))
+      return readMarkdown(...args)
+    }
+    const service = new MarkdownFiles({ debounceMs: 0, pollMs: 10 }, 1000, slowly)
+    services.push(service)
+    const changed = vi.fn()
+    service.on('changed', changed)
+    service.update(openWith(file))
+    await vi.waitFor(
+      () => expect(changed).toHaveBeenLastCalledWith('s/m1', expect.objectContaining({ text: '# One' })),
+      WATCH,
+    )
+    writeFileSync(file, '# Two, longer')
+    await vi.waitFor(
+      () => expect(changed).toHaveBeenLastCalledWith('s/m1', expect.objectContaining({ text: '# Two, longer' })),
+      WATCH,
+    )
+  })
+
   it('follows a file saved by renaming a new one over it', async () => {
     const dir = tempDir()
     const file = path.join(dir, 'plan.md')

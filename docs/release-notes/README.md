@@ -19,6 +19,11 @@ the change is merged. The number is checked just before the merge, and a test fa
 than the code it is in. When a release was never published because its build failed, its notes move to the folder of
 the next published release.
 
+## 1.0.47
+
+- **Fix:** [A Markdown tab follows its file when reading it is slow](1.0.47/markdown-tab-follows-slow-reads.md): a tab
+  no longer stops following its file on a slow drive or a busy PC.
+
 ## 1.0.46
 
 - **Improvement:** [Put the list's tabs in order](1.0.46/list-panel-tab-order.md): drag a tab of the list's panels

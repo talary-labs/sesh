@@ -19,8 +19,13 @@ interface Followed {
   content?: MarkdownContent
   /** What the file was on disk when last read, so a check that finds it the same reads nothing. */
   seen?: string
-  /** Counts reads, so an older read that ends late is dropped. */
+  /** Counts the reads started, so each has its place in their order. */
   reads: number
+  /**
+   * The newest read whose result was taken. An older one that ends later is dropped; a read is never dropped for a
+   * newer one that has only started, or reads that take longer than the time between them would all be dropped.
+   */
+  taken: number
 }
 
 /**
@@ -33,6 +38,8 @@ export class MarkdownFiles extends EventEmitter<{ changed: [tabId: string, conte
   constructor(
     private readonly timing: WatchTiming = DEFAULT_TIMING,
     private readonly maxBytes = MARKDOWN_MAX_BYTES,
+    /** Reads a file; a test gives a slow one. */
+    private readonly readNow: typeof readMarkdown = readMarkdown,
   ) {
     super()
   }
@@ -66,6 +73,7 @@ export class MarkdownFiles extends EventEmitter<{ changed: [tabId: string, conte
       path: filePath,
       watch: new WatchWithFallback(path.dirname(filePath), this.timing),
       reads: 0,
+      taken: 0,
     }
     this.followed.set(tabId, entry)
     entry.watch.start(() => void this.refresh(tabId, entry, { onlyWhenChanged: true }))
@@ -79,8 +87,9 @@ export class MarkdownFiles extends EventEmitter<{ changed: [tabId: string, conte
     { onlyWhenChanged = false } = {},
   ): Promise<MarkdownContent | undefined> {
     const read = ++entry.reads
-    const found = await readMarkdown(entry.path, this.maxBytes, onlyWhenChanged ? entry.seen : undefined)
-    if (this.followed.get(tabId) !== entry || read !== entry.reads) return entry.content
+    const found = await this.readNow(entry.path, this.maxBytes, onlyWhenChanged ? entry.seen : undefined)
+    if (this.followed.get(tabId) !== entry || read < entry.taken) return entry.content
+    entry.taken = read
     if (found === 'unchanged') return entry.content
     entry.seen = found.seen
     if (entry.content && JSON.stringify(entry.content) === JSON.stringify(found.content)) return entry.content

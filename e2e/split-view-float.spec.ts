@@ -1,4 +1,4 @@
-import type { Page } from '@playwright/test'
+import type { Locator, Page } from '@playwright/test'
 import { expect, saved, test, type SeshApp } from './harness'
 import {
   area,
@@ -36,6 +36,12 @@ async function floatingSplitPage(sesh: SeshApp, splitId: string): Promise<Page> 
 /** Whether a split has a floating window now. */
 function floats(sesh: SeshApp, splitId: string): boolean {
   return sesh.app.windows().some((page) => !page.isClosed() && floatsSplit(page, splitId))
+}
+
+/** Clicks a button that closes its own window. The window can go before the click reports back, which is no fault. */
+async function clickClosing(button: Locator): Promise<void> {
+  await expect(button).toBeVisible()
+  await button.click().catch(() => undefined)
 }
 
 /** Places a split's floating window, as the user would by moving and resizing it. */
@@ -123,7 +129,7 @@ test('a split floats in a window of its own, works there as in the main window, 
   await expect(split.locator('section[data-pane]:visible')).toHaveCount(2)
 
   // Dock back: the window closes, the seshes run on, and the main window shows what it showed.
-  await split.locator('[data-dock-split]').click()
+  await clickClosing(split.locator('[data-dock-split]'))
   await expect.poll(() => floats(sesh, splitId)).toBe(false)
   await expect(groupOf(sesh, a)).toHaveAttribute('data-floating', 'false')
   await expect(sesh.activeEntry(c)).toHaveAttribute('aria-selected', 'true')
@@ -190,7 +196,7 @@ test('two splits float at once, a sesh is dropped on one, and a floating split l
   await expect(sesh.activeEntry(e)).toHaveAttribute('aria-selected', 'true')
 
   // A floating split left with one sesh ends: its window closes and the sesh is on its own, docked.
-  await secondPage.locator(`[data-take-out="${d}"]`).click()
+  await clickClosing(secondPage.locator(`[data-take-out="${d}"]`))
   await expect.poll(() => floats(sesh, second)).toBe(false)
   await expect(groupOf(sesh, c)).toHaveCount(0)
   await sesh.activeEntry(c).click()

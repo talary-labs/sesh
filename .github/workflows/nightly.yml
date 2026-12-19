@@ -53,10 +53,13 @@ jobs:
         run: |
           if [ "$RUNNER_OS" = Linux ]; then
             # A window manager, so windows can be minimised, brought forward and given the keyboard.
-            sudo apt-get install -y --no-install-recommends openbox x11-utils > /dev/null
+            sudo apt-get install -y --no-install-recommends openbox x11-utils xdotool > /dev/null
+            # The screen's pointer starts in the middle, on the tests' windows. A window of one test that opens or
+            # closes there moves the pointer for the others, so it rests in a corner, off the windows.
             xvfb-run -a -s '-screen 0 1920x1080x24' bash -c '
               openbox &
               until xprop -root _NET_SUPPORTING_WM_CHECK | grep -q window; do sleep 0.1; done
+              xdotool mousemove 1919 1079
               npm run test:e2e'
           else
             npm run test:e2e

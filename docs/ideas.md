@@ -566,6 +566,19 @@ The owner's requests while using sesh day to day, newest last. Each is discussed
     the fixes of 1.0.26, 1.0.33, 1.0.36, 1.0.37 and 1.0.38 got theirs. An entry with no type or an unknown one is
     left out, and a test fails before that ships. A change with nothing for a user still has no note.
 
+59. **Two tests failed in the nightly run on Linux** (2026-12-19, fixed in `nightly-linux-steady`; tests and their
+    run only, so no OpenSpec change and no release note). The run of 2026-12-19 was the first on Linux since
+    2026-12-15, and the first there with two tests at a time.
+    - `active-seshes.spec.ts` "a message moves its sesh to the top, but not while the pointer is over the Active
+      section": the screen's own pointer starts in the middle of the screen, on the tests' windows. When a window of
+      another test opens or closes there, the system moves the pointer for the test's window too, off the Active
+      section, and the order was no longer held. sesh was right; the test's set-up was not. Shown on Windows by
+      leaving the sandbox's pointer in the middle of the screen: 7 failures in 16. The nightly run on Linux now rests
+      the pointer in a corner, as the sandbox does, and the test says so when the pointer was moved from outside.
+    - `split-view-float.spec.ts` "two splits float at once": the click that takes the last but one sesh out of a
+      floating split closes that window, as it should, and on Linux the window was gone before the click reported
+      back. The test now takes that as no fault, here and for Dock back, and goes on to check that the window closed.
+
 ## Ideas, not planned yet
 
 - **A slower close test** (2026-11-17). `active-seshes.spec.ts` "closing sesh and stopping the seshes" went from 3.5 s

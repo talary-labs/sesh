@@ -341,6 +341,12 @@ test('a message moves its sesh to the top, but not while the pointer is over the
   await sesh.waitForScreen(a, 'You said: busy in a')
   // The folder groups, newest first, show the message has reached the list.
   await expect.poll(async () => (await sesh.groupNames())[0]).toBe(sesh.record(a)?.folder)
+  // The screen's own pointer must rest off the tests' windows: a window opening under it moves the pointer here.
+  const stillOver = await sesh
+    .activeEntries()
+    .first()
+    .evaluate((entry) => entry.closest('[role="tablist"]')?.matches(':hover'))
+  expect(stillOver, 'the pointer was moved off the Active section from outside the test').toBe(true)
   expect(await sesh.activeIds()).toEqual([b, a])
 
   // Once the pointer leaves, the order catches up.

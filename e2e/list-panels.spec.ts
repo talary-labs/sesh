@@ -116,6 +116,19 @@ test('dragging a title onto a panel makes a tab, and a tab to an edge stacks it 
   // The top edge stacks above.
   await title(sesh, 'Pinned').dragTo(place(sesh, 'active'), { targetPosition: { x: 40, y: 4 } })
   await expect.poll(() => places(sesh)).toEqual(['pinned/pinned', 'active/active', 'folders/folders'])
+
+  // The very top of a tab is the top edge of its group, also in a short group: it stacks above, and marks it.
+  await sesh.pickFromMenu(title(sesh, 'Active'), 'Make a tab with the panel above')
+  await expect.poll(() => places(sesh)).toEqual(['pinned active/active', 'folders/folders'])
+  const bar = sesh.list().getByRole('separator', { name: 'Resize Pinned and Active and Conversations' })
+  await bar.focus()
+  for (let step = 0; step < 21; step++) await bar.press('ArrowUp')
+  await expect.poll(() => height(sesh, 'pinned active')).toBeLessThan(110)
+  await dragOnto(sesh, title(sesh, 'Conversations'), title(sesh, 'Active'), false, { x: 0.5, y: 0.03 })
+  await expect(place(sesh, 'pinned active').locator('[data-zone="above"]')).toHaveText('Stack above')
+  await expect(sesh.list().locator('[role="tab"][data-insert]')).toHaveCount(0)
+  await sesh.page.mouse.up()
+  await expect.poll(() => places(sesh)).toEqual(['folders/folders', 'pinned active/active'])
 })
 
 test('a tab is dragged before or after another tab, a line marks the place, and the menu moves it left and right', async ({

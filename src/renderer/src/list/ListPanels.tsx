@@ -45,6 +45,12 @@ const PANEL_DRAG_TYPE = 'application/x-sesh-panel'
 /** The most a drop zone at a place's top or bottom edge takes, in pixels; it is at most a quarter of the place. */
 const EDGE_ZONE = 40
 
+/** The least a place's top or bottom edge zone takes, so it can be hit in a short place too. */
+const EDGE_ZONE_MIN = 8
+
+/** The top of a tab that still counts as the top edge of its place, so a group of tabs can be stacked above. */
+const TAB_TOP_EDGE = 6
+
 /** What one panel shows, handed in by the list. */
 export interface PanelContent {
   title: string
@@ -127,9 +133,10 @@ export function ListPanels({ places: saved, content, activeOnly, listActions }: 
   const onTabDragOver = (event: DragEvent<HTMLElement>, index: number, tab: PanelId): void => {
     const id = dragged.current
     if (!id || !event.dataTransfer.types.includes(PANEL_DRAG_TYPE)) return
-    // The place under the tab must not read this as a drop on its top edge.
-    event.stopPropagation()
     const box = event.currentTarget.getBoundingClientRect()
+    // The very top of a tab is left to the place, as its top edge; below it the tab takes the drop itself.
+    if (event.clientY < box.top + TAB_TOP_EDGE) return
+    event.stopPropagation()
     const side: TabSide = event.clientX < box.left + box.width / 2 ? 'before' : 'after'
     if (samePanels(placeTab(saved, id, tab, side), saved)) {
       if (drop) setDrop(null)
@@ -316,7 +323,7 @@ const DROP_LABELS: Record<DropZone, string> = { tab: 'Make a tab here', above: '
 
 /** The top or bottom edge of a place stacks the dragged panel there; the rest makes it a tab. */
 function zoneAt(y: number, box: DOMRect): DropZone {
-  const edge = Math.min(EDGE_ZONE, box.height / 4)
+  const edge = Math.max(EDGE_ZONE_MIN, Math.min(EDGE_ZONE, box.height / 4))
   if (y < box.top + edge) return 'above'
   if (y > box.bottom - edge) return 'below'
   return 'tab'

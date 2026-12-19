@@ -19,6 +19,11 @@ the change is merged. The number is checked just before the merge, and a test fa
 than the code it is in. When a release was never published because its build failed, its notes move to the folder of
 the next published release.
 
+## 1.0.48
+
+- **Fix:** [A panel can be stacked above a group of tabs again](1.0.48/stack-above-a-group-of-tabs.md): the top
+  edge of the tabs stacks a panel above the group.
+
 ## 1.0.47
 
 - **Fix:** [A Markdown tab follows its file when reading it is slow](1.0.47/markdown-tab-follows-slow-reads.md): a tab

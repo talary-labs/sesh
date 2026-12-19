@@ -302,7 +302,12 @@ test('closing sesh and stopping the seshes stops them, and they come back resume
   )
   await expect.poll(() => hostInfo(dirs)).toBeUndefined()
   // The host's process ends with it, and does not stay for seconds holding its folder.
-  await expect.poll(() => isRunning(host), { timeout: 2000 }).toBe(false)
+  try {
+    await expect.poll(() => isRunning(host), { timeout: 2000 }).toBe(false)
+  } finally {
+    // A host that stayed is ended here, as nothing else knows of it any more and it would run on beside the tests.
+    if (isRunning(host)) process.kill(host, 'SIGKILL')
+  }
 
   const next = await launchSesh(dirs)
   await expect(next.activeEntry(seshId)).toHaveAttribute('data-state', 'running')

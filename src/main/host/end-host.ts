@@ -1,7 +1,6 @@
 export interface HostEnd {
   /** Whether the host runs as an Electron app, with a tray, and not in Node mode. */
   appMode: boolean
-  platform: NodeJS.Platform
   /** Ends the process with no shutdown work at all. */
   terminate: () => void
   /** Electron's own exit. */
@@ -10,11 +9,14 @@ export interface HostEnd {
 }
 
 /**
- * Ends the host's process. As an app on Windows it is ended at once: Electron's exit fails there while a terminal the
- * host ran is still open, and Windows then keeps the process, and its folder, for about 5 s to report the failure.
+ * Ends the host's process. As an app it is ended at once: Electron's exit does not end it cleanly after the host ran
+ * terminals. On Windows it fails, and Windows keeps the process and its folder for about 5 s to report it; on Linux
+ * the process was seen to stay.
  */
-export function endHost({ appMode, platform, terminate, exitApp, exit }: HostEnd): never {
-  if (appMode && platform === 'win32') terminate()
-  if (appMode) exitApp()
+export function endHost({ appMode, terminate, exitApp, exit }: HostEnd): never {
+  if (appMode) {
+    terminate()
+    exitApp()
+  }
   return exit()
 }

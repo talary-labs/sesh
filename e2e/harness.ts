@@ -1067,6 +1067,7 @@ export async function launchSesh(
       SESH_FAKE_KEEP_AWAKE: '1',
       SESH_HOST_POLL_MS: '300',
       ...gitBashEnv(),
+      ...ownScreenEnv(),
       // The release notes of this repo, read from disk: the tests never use the network.
       SESH_RELEASE_NOTES_DIR: RELEASE_NOTES_DIR,
       SESH_BROWSER_DATA: ['edge', 'chrome', 'brave', 'vivaldi', 'opera']
@@ -1088,6 +1089,16 @@ export const LOOK_OFTEN = { intervals: [50] }
 
 /** What sesh calls the system's file manager in its menus and tooltips on this system. */
 export const FILE_MANAGER = fileManagerName(process.platform)
+
+/**
+ * The screen of this worker, where the run gives a list of them (`SESH_E2E_DISPLAYS`, on Linux): tests on one screen
+ * share its pointer and keyboard, so each worker has its own.
+ */
+function ownScreenEnv(): Record<string, string> {
+  const screens = (process.env.SESH_E2E_DISPLAYS ?? '').split(' ').filter(Boolean)
+  const screen = screens[base.info().parallelIndex % Math.max(screens.length, 1)]
+  return screen ? { DISPLAY: screen } : {}
+}
 
 /** Git Bash, found once per worker, so the fake agent need not look for it before every hook. */
 let foundGitBash: string | undefined | null = null

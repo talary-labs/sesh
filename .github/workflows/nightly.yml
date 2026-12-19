@@ -57,15 +57,22 @@ jobs:
         shell: bash
         run: |
           if [ "$RUNNER_OS" = Linux ]; then
-            # A window manager, so windows can be minimised, brought forward and given the keyboard.
-            sudo apt-get install -y --no-install-recommends openbox x11-utils xdotool > /dev/null
-            # The screen's pointer starts in the middle, on the tests' windows. A window of one test that opens or
-            # closes there moves the pointer for the others, so it rests in a corner, off the windows.
-            xvfb-run -a -s '-screen 0 1920x1080x24' bash -c '
-              openbox &
-              until xprop -root _NET_SUPPORTING_WM_CHECK | grep -q window; do sleep 0.1; done
-              xdotool mousemove 1919 1079
-              npm run test:e2e'
+            sudo apt-get install -y --no-install-recommends xvfb openbox x11-utils xdotool > /dev/null
+            # A screen for each test that runs beside another: tests on one screen share its pointer and its
+            # keyboard, so a mouse drag in one is broken by a mouse move in another. The harness gives each worker
+            # one of these screens. Each has a window manager, so windows can be minimised, brought forward and
+            # given the keyboard, and its pointer rests in a corner, off the test's own windows.
+            screens=''
+            for number in 101 102 103 104; do
+              Xvfb ":$number" -screen 0 1920x1080x24 -nolisten tcp > /dev/null 2>&1 &
+              timeout 30 bash -c "until xdpyinfo -display :$number > /dev/null 2>&1; do sleep 0.1; done"
+              DISPLAY=":$number" openbox > /dev/null 2>&1 &
+              timeout 30 bash -c "until xprop -display :$number -root _NET_SUPPORTING_WM_CHECK | grep -q window; do sleep 0.1; done"
+              DISPLAY=":$number" xdotool mousemove 1919 1079
+              screens="$screens :$number"
+            done
+            echo "screens:$screens"
+            SESH_E2E_DISPLAYS="$screens" DISPLAY=:101 npm run test:e2e
           else
             npm run test:e2e
           fi

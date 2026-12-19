@@ -579,6 +579,22 @@ The owner's requests while using sesh day to day, newest last. Each is discussed
       floating split closes that window, as it should, and on Linux the window was gone before the click reported
       back. The test now takes that as no fault, here and for Dock back, and goes on to check that the window closed.
 
+60. **Tests on Linux shared one pointer, and the host could stay after Stop them** (2026-12-19, fixed in
+    `nightly-linux-pointer-per-worker`; no OpenSpec change. Not run on Linux yet: the next nightly run shows it).
+    - On Linux the nightly run had every test's windows on one screen. A screen has one pointer and one keyboard, so
+      with two tests at a time a mouse drag in one test was broken by the mouse moves of the other
+      (`split-view.spec.ts` "the panes are resized by the bar", `list-panels.spec.ts` "dragging a title onto a
+      panel"). The run now starts four screens, each with its window manager and its pointer in a corner, and the
+      harness gives each worker one. Only the tests were affected: a user has one pointer.
+    - `active-seshes.spec.ts` "closing sesh and stopping the seshes stops them" failed twice on Linux: 2 s after
+      Stop them the host's process still ran. Nothing ended it, and every later test of that run took longer (the
+      run took 8.2 minutes, from 4.1), which fits a host left running beside them. On Windows Electron's exit fails
+      after the host ran terminals (entry 55); on Linux it seems not to end. The host now ends its own process at
+      once on every system, and the test ends a host that stayed, so one failure cannot slow the rest of a run.
+      Not proven: how long the host stayed, and that it was what slowed the run. A user on Linux could have had
+      the background process stay after Stop them or Quit from the tray; a release note waits for a Linux run that
+      shows the fix.
+
 ## Ideas, not planned yet
 
 - **A slower close test** (2026-11-17). `active-seshes.spec.ts` "closing sesh and stopping the seshes" went from 3.5 s

@@ -62,8 +62,8 @@ function logTo(file: string): void {
 function quit(): never {
   return endHost({
     appMode,
-    platform: process.platform,
-    terminate: () => process.kill(process.pid),
+    // Not the signal that asks a program to close, which Electron answers with its own exit.
+    terminate: () => process.kill(process.pid, 'SIGKILL'),
     exitApp: exitAppMode,
     exit: () => process.exit(0),
   })

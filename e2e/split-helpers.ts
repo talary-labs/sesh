@@ -123,8 +123,17 @@ async function pointerReport(page: Page, start: { x: number; y: number }): Promi
     : `The drag did not start. The page saw: ${told || 'no pointer move'}`
 }
 
-/** Drags `source` and drops it on the middle of `target`, which may show only once the drag has started. */
-export async function dragOnto(sesh: SeshApp, source: Locator, target: Locator, drop = true): Promise<void> {
+/**
+ * Drags `source` and drops it on `target`, which may show only once the drag has started: on its middle, or at `at`,
+ * a share of its width and height from its top left.
+ */
+export async function dragOnto(
+  sesh: SeshApp,
+  source: Locator,
+  target: Locator,
+  drop = true,
+  at = { x: 0.5, y: 0.5 },
+): Promise<void> {
   const from = await box(source)
   const start = { x: from.x + from.width / 2, y: from.y + from.height / 2 }
   await sesh.page.mouse.move(start.x, start.y)
@@ -138,9 +147,10 @@ export async function dragOnto(sesh: SeshApp, source: Locator, target: Locator, 
       throw new Error(`${await pointerReport(sesh.page, start)}\n${String(error)}`)
     })
   const to = await box(target)
-  await sesh.page.mouse.move(to.x + to.width / 2, to.y + to.height / 2, { steps: 6 })
+  const end = { x: to.x + to.width * at.x, y: to.y + to.height * at.y }
+  await sesh.page.mouse.move(end.x, end.y, { steps: 6 })
   // One more move once the pointer is there, as a drag over a place that was just drawn can miss its first moves.
-  await sesh.page.mouse.move(to.x + to.width / 2 + 3, to.y + to.height / 2 + 3, { steps: 2 })
+  await sesh.page.mouse.move(end.x + 3, end.y + 3, { steps: 2 })
   if (drop) await sesh.page.mouse.up()
 }
 

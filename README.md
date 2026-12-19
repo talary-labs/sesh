@@ -1,8 +1,10 @@
 # sesh
 
-A desktop home for AI agent sessions. You start a session around one task, in whatever folder suits it, and sesh keeps
-it in view with its terminals, web pages and Markdown files, keeps it running when you close the app, and brings it
-back after a reboot. Claude Code runs each session.
+A desktop home for [Claude Code](https://docs.claude.com/en/docs/claude-code) sessions. sesh is built for Claude Code
+and tested only with it: it has not been tried with any other agent.
+
+You start a session around one task, in whatever folder suits it, and sesh keeps it in view with its terminals, web
+pages and Markdown files, keeps it running when you close the app, and brings it back after a reboot.
 
 ![The sesh window: a list of open seshes on the left, and the shown sesh's conversation and tabs on the right](docs/images/main-window.png)
 
@@ -19,8 +21,7 @@ You need [Claude Code](https://docs.claude.com/en/docs/claude-code), installed. 
 in.
 
 Download sesh from the newest release on the repository's
-[Releases page](https://github.com/talary-labs/sesh/releases). You need read access to the repository and to be signed
-in to GitHub.
+[Releases page](https://github.com/talary-labs/sesh/releases).
 
 ### Windows
 
@@ -80,6 +81,16 @@ npm run dev
 ```
 
 Linux needs a C++ toolchain and one more step after `npm install`; see [docs/development.md](docs/development.md).
+
+## Support for other agents
+
+sesh works with Claude Code only. It starts Claude Code, reads its hooks and its conversation files to show what each
+session is doing, and resumes its conversations. Another agent would run as a plain terminal in a sesh: its tabs, web
+pages and splits would work, but not its status, notifications, titles, resume or background work.
+
+Support for other agents is not planned for now, as the owner uses Claude Code and has no need for another. It is
+possible: each agent would need its own way to be started, read and resumed. If you want it, open an issue and say
+which agent.
 
 ## Read more
 

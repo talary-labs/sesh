@@ -596,6 +596,11 @@ The owner's requests while using sesh day to day, newest last. Each is discussed
       merged change showed the fix on Linux, and the release note is under 1.0.44.
     - Left: that Linux run took 5.4 minutes, against 4.1 before. Not looked into. Four screens are started for two
       workers, which may be part of it.
+61. **The tabs of the list's panels can be put in order** (owner's words, 2026-12-19: "I can't drag one to the left
+    (to put it before) or to the right (to put it after) one of the other stacked items"; done in
+    `list-panel-tab-order`). A tab dropped on the left or right half of another tab lands before or after it, with
+    a line that marks the place. A panel from another place joins at that position. The panel menu has Move left and
+    Move right for a tab.
 
 ## Ideas, not planned yet
 

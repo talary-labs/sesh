@@ -1,7 +1,10 @@
 # agent-opens-bookmarks Specification
 
 ## Purpose
-TBD - created by archiving change bookmarks. Update Purpose after archive.
+
+What the agent of a sesh can do with the owner's bookmarks: list the ones for its sesh, open one by name with its
+blanks filled, and suggest a new one. The agent never changes a bookmark, and sees the browser's history only when the
+owner allows it.
 
 ## Requirements
 

@@ -1,4 +1,13 @@
-import { ArrowDown, ArrowDownToLine, ArrowUp, ArrowUpToLine, RotateCcw, Ungroup } from 'lucide-react'
+import {
+  ArrowDown,
+  ArrowDownToLine,
+  ArrowLeft,
+  ArrowRight,
+  ArrowUp,
+  ArrowUpToLine,
+  RotateCcw,
+  Ungroup,
+} from 'lucide-react'
 import {
   Fragment,
   useCallback,
@@ -15,12 +24,15 @@ import {
   defaultPanels,
   joinPanel,
   movePlace,
+  moveTab,
   placeOf,
+  placeTab,
   samePanels,
   stackPanel,
   type PanelId,
   type PanelPlace,
   type StackSide,
+  type TabSide,
 } from '../../../shared/list-panels'
 import { updateListLayout } from '../actions'
 import { ListMenu, isMenuKey, menuAnchor, type MenuAnchor, type MenuItem } from './ListMenu'
@@ -52,6 +64,13 @@ export interface PanelContent {
 /** Where a dragged panel would land: in a tab of the place, or stacked above or below it. */
 type DropZone = 'tab' | StackSide
 
+/** A drop on a place; with `beside`, on one of its tabs, to land just before or after it. */
+interface Drop {
+  place: number
+  zone: DropZone
+  beside?: { tab: PanelId; side: TabSide }
+}
+
 interface ListPanelsProps {
   places: readonly PanelPlace[]
   content: Record<PanelId, PanelContent>
@@ -66,14 +85,15 @@ const ACTIVE_ONLY: readonly PanelPlace[] = [{ panels: ['active'], shown: 'active
 
 /**
  * The session list's panels as a stack of places, each a panel or a group of tabs, with bars between them to share the
- * height. A panel's title or tab is dragged to make a tab or move it, and right-clicked for a menu that does the same.
+ * height. A panel's title or tab is dragged to make a tab, order the tabs or move it, and right-clicked for a menu
+ * that does the same.
  */
 export function ListPanels({ places: saved, content, activeOnly, listActions }: ListPanelsProps) {
   const stack = useRef<HTMLDivElement>(null)
   /** The heights while a bar is dragged; kept only once the user lets go. */
   const [live, setLive] = useState<PanelPlace[] | null>(null)
   const dragged = useRef<PanelId | null>(null)
-  const [drop, setDrop] = useState<{ place: number; zone: DropZone } | null>(null)
+  const [drop, setDrop] = useState<Drop | null>(null)
   const [menu, setMenu] = useState<{ panel: PanelId; anchor: MenuAnchor } | null>(null)
   const closeMenu = useCallback(() => setMenu(null), [])
 
@@ -100,14 +120,35 @@ export function ListPanels({ places: saved, content, activeOnly, listActions }: 
     }
     event.preventDefault()
     event.dataTransfer.dropEffect = 'move'
-    if (drop?.place !== index || drop.zone !== zone) setDrop({ place: index, zone })
+    if (drop?.place !== index || drop.zone !== zone || drop.beside) setDrop({ place: index, zone })
+  }
+
+  /** Over a tab of a group: its left half takes the dragged panel before it, its right half after it. */
+  const onTabDragOver = (event: DragEvent<HTMLElement>, index: number, tab: PanelId): void => {
+    const id = dragged.current
+    if (!id || !event.dataTransfer.types.includes(PANEL_DRAG_TYPE)) return
+    // The place under the tab must not read this as a drop on its top edge.
+    event.stopPropagation()
+    const box = event.currentTarget.getBoundingClientRect()
+    const side: TabSide = event.clientX < box.left + box.width / 2 ? 'before' : 'after'
+    if (samePanels(placeTab(saved, id, tab, side), saved)) {
+      if (drop) setDrop(null)
+      return
+    }
+    event.preventDefault()
+    event.dataTransfer.dropEffect = 'move'
+    if (drop?.place !== index || drop.beside?.tab !== tab || drop.beside.side !== side) {
+      setDrop({ place: index, zone: 'tab', beside: { tab, side } })
+    }
   }
 
   const onDrop = (event: DragEvent<HTMLElement>): void => {
     const id = dragged.current
     const place = drop ? places[drop.place] : undefined
     event.preventDefault()
-    if (id && place && drop) apply(dropped(id, place, drop.zone))
+    if (id && place && drop) {
+      apply(drop.beside ? placeTab(saved, id, drop.beside.tab, drop.beside.side) : dropped(id, place, drop.zone))
+    }
     endDrag()
   }
 
@@ -125,7 +166,7 @@ export function ListPanels({ places: saved, content, activeOnly, listActions }: 
     'data-panel-title': id,
     draggable: arrangeable,
     title: arrangeable
-      ? `${content[id].about}. Drag to make a tab or move this panel, right-click for more`
+      ? `${content[id].about}. Drag to make a tab or move this panel, or onto a tab to put it before or after that tab; right-click for more`
       : content[id].about,
     onDragStart: (event: DragEvent<HTMLElement>) => {
       dragged.current = id
@@ -172,7 +213,8 @@ export function ListPanels({ places: saved, content, activeOnly, listActions }: 
       {places.map((place, index) => {
         const shown = content[place.shown]
         const tabs = place.panels.length > 1
-        const mark = drop?.place === index ? drop.zone : null
+        const here = drop?.place === index ? drop : null
+        const mark = here && !here.beside ? here.zone : null
         const above = places[index - 1]
         return (
           <Fragment key={place.panels.join('|')}>
@@ -216,6 +258,8 @@ export function ListPanels({ places: saved, content, activeOnly, listActions }: 
                           aria-selected={id === place.shown}
                           tabIndex={id === place.shown ? 0 : -1}
                           className={styles.tab}
+                          data-insert={here?.beside?.tab === id ? here.beside.side : undefined}
+                          onDragOver={(event) => onTabDragOver(event, index, id)}
                           onClick={() => apply(choosePanel(saved, id))}
                           onKeyDown={(event) => {
                             onKeyDown(event)
@@ -286,7 +330,7 @@ function focusTitle(id: PanelId): void {
   document.querySelector<HTMLElement>(`[data-panel-title="${id}"]`)?.focus()
 }
 
-/** The panel menu's items, only those that would change something. */
+/** The panel menu's items: those that would change something, and for a tab its two moves, off at the ends. */
 function panelMenuItems(places: readonly PanelPlace[], id: PanelId, apply: (next: PanelPlace[]) => void): MenuItem[] {
   const index = placeOf(places, id)
   const place = places[index]
@@ -318,6 +362,27 @@ function panelMenuItems(places: readonly PanelPlace[], id: PanelId, apply: (next
       tooltip: 'Take this panel out of its tabs and stack it below them, with a height of its own',
       onSelect: () => apply(stackPanel(places, id, id, 'below')),
     })
+  }
+  if (place && inTabs) {
+    const at = place.panels.indexOf(id)
+    const first = at === 0
+    const last = at === place.panels.length - 1
+    items.push(
+      {
+        label: 'Move left',
+        icon: ArrowLeft,
+        tooltip: first ? 'This tab is the first of its tabs already' : 'Put this tab before the tab at its left',
+        disabled: first,
+        onSelect: () => apply(moveTab(places, id, -1)),
+      },
+      {
+        label: 'Move right',
+        icon: ArrowRight,
+        tooltip: last ? 'This tab is the last of its tabs already' : 'Put this tab after the tab at its right',
+        disabled: last,
+        onSelect: () => apply(moveTab(places, id, 1)),
+      },
+    )
   }
   if (above) {
     items.push({

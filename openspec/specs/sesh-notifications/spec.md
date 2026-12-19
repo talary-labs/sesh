@@ -1,9 +1,10 @@
 # sesh-notifications Specification
 
 ## Purpose
+
 When a sesh the user is not looking at needs them (a finished turn, a question, a permission, an unexpected end), sesh
-shows a desktop notification that names the sesh and previews what the agent said, keeps a history of them, and lets
-the user mute a sesh or turn on quiet mode.
+shows a desktop notification that names the sesh and previews what the agent said, and keeps a history of them. Do not
+disturb, which holds notifications back, has its own spec.
 
 ## Requirements
 

@@ -4,8 +4,10 @@ import {
   defaultPanels,
   joinPanel,
   movePlace,
+  moveTab,
   normalisePanels,
   placeOf,
+  placeTab,
   resizePair,
   samePanels,
   splitPart,
@@ -69,6 +71,59 @@ describe('normalisePanels', () => {
     ])
     expect(places[0]?.size).toBeGreaterThan(0.01)
     expect(places.reduce((sum, place) => sum + place.size, 0)).toBeCloseTo(1)
+  })
+})
+
+const allTabs: PanelPlace[] = [{ panels: ['active', 'pinned', 'folders'], shown: 'active', size: 1 }]
+
+describe('placeTab', () => {
+  it('puts a tab before or after another tab of its group, and keeps the chosen tab', () => {
+    expect(shape(placeTab(allTabs, 'folders', 'active', 'before'))).toEqual(['folders|active|pinned/active'])
+    expect(shape(placeTab(allTabs, 'active', 'pinned', 'after'))).toEqual(['pinned|active|folders/active'])
+    expect(shape(placeTab(allTabs, 'active', 'folders', 'after'))).toEqual(['pinned|folders|active/active'])
+    expect(shape(placeTab(allTabs, 'pinned', 'active', 'before'))).toEqual(['pinned|active|folders/active'])
+    expect(sizes(placeTab(allTabs, 'folders', 'active', 'before'))).toEqual([1])
+  })
+
+  it('changes nothing for a tab on itself or beside the neighbour it is next to already', () => {
+    expect(placeTab(allTabs, 'active', 'active', 'after')).toEqual(allTabs)
+    expect(placeTab(allTabs, 'active', 'pinned', 'before')).toEqual(allTabs)
+    expect(placeTab(allTabs, 'folders', 'pinned', 'after')).toEqual(allTabs)
+  })
+
+  it('takes a lone panel into a group at the chosen position, chosen, with its share', () => {
+    const before = placeTab(mixed, 'active', 'folders', 'before')
+    expect(shape(before)).toEqual(['pinned|active|folders/active'])
+    expect(sizes(before)).toEqual([1])
+    expect(shape(placeTab(mixed, 'active', 'pinned', 'before'))).toEqual(['active|pinned|folders/active'])
+    expect(shape(placeTab(mixed, 'active', 'folders', 'after'))).toEqual(['pinned|folders|active/active'])
+  })
+
+  it('takes a tab from one group next to a lone panel, leaving the shares as they were', () => {
+    const joined = placeTab(mixed, 'folders', 'active', 'before')
+    expect(shape(joined)).toEqual(['folders|active/folders', 'pinned/pinned'])
+    expect(sizes(joined)).toEqual([0.3, 0.7])
+  })
+
+  it('does not change the places it is given', () => {
+    const copy = structuredClone(allTabs)
+    placeTab(allTabs, 'folders', 'active', 'before')
+    moveTab(allTabs, 'active', 1)
+    expect(allTabs).toEqual(copy)
+  })
+})
+
+describe('moveTab', () => {
+  it('swaps a tab with the tab at its left or right, and keeps the chosen tab', () => {
+    expect(shape(moveTab(allTabs, 'active', 1))).toEqual(['pinned|active|folders/active'])
+    expect(shape(moveTab(allTabs, 'folders', -1))).toEqual(['active|folders|pinned/active'])
+    expect(shape(moveTab(mixed, 'folders', -1))).toEqual(['active/active', 'folders|pinned/folders'])
+  })
+
+  it('changes nothing at the ends of a group, or for a lone panel', () => {
+    expect(moveTab(allTabs, 'active', -1)).toEqual(allTabs)
+    expect(moveTab(allTabs, 'folders', 1)).toEqual(allTabs)
+    expect(moveTab(mixed, 'active', 1)).toEqual(mixed)
   })
 })
 

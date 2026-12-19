@@ -1,7 +1,9 @@
 # sesh-markdown Specification
 
 ## Purpose
-TBD - created by archiving change markdown-viewer. Update Purpose after archive.
+
+Markdown files as tabs of a sesh: opening one, how it is shown, how the tab follows its file, links and pictures,
+floating, and that nothing in a file runs.
 
 ## Requirements
 
@@ -203,3 +205,14 @@ sesh later from the session list SHALL open its conversation only.
 - **GIVEN** a sesh with a Markdown tab and no running conversation or terminal
 - **WHEN** the user closes the sesh
 - **THEN** the sesh and its Markdown tab close without a question
+
+### Requirement: Two saves right after each other are both shown
+
+A Markdown tab SHALL show the text of the last save when its file is saved twice right after each other, also when the
+second save leaves the file's size and time as the first left them.
+
+#### Scenario: Two saves of the same size
+
+- **GIVEN** a Markdown tab shows "plan.md"
+- **WHEN** the file is saved with the text "# One", and at once again with the text "# Two", which has the same size
+- **THEN** the tab shows "# Two" within a few seconds

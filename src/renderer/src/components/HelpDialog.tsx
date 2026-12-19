@@ -128,8 +128,9 @@ export function HelpDialog({ hasWhatsNew, onWhatsNew, onClose }: HelpDialogProps
       <p>
         Active, Pinned and Conversations are panels. Drag the bar between two panels, or focus it and use the up and
         down arrow keys, to share their height. Drag a panel&apos;s title onto another panel to make them tabs, or a tab
-        to the top or bottom edge of a panel to stack it there. Right-click a title or tab for the same moves and Reset
-        panel layout. The arrangement is kept after a restart.
+        to the top or bottom edge of a panel to stack it there. Drop a title or tab on the left or right half of a tab
+        to put it before or after that tab; a line shows where it lands. Right-click a title or tab for the same moves,
+        with Move left and Move right for a tab, and Reset panel layout. The arrangement is kept after a restart.
       </p>
       <p>
         Pinned folders sit below the Active section unless you moved them. Each pin lists its folder&apos;s seshes, and

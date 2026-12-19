@@ -1,7 +1,10 @@
 # bookmarks Specification
 
 ## Purpose
-TBD - created by archiving change bookmarks. Update Purpose after archive.
+
+Named web addresses the owner keeps in sesh and opens in the shown sesh from one search box. An address can have blanks
+that are asked for when it opens. A bookmark can belong to folders, a folder can carry bookmarks of its own, and an
+address that holds a secret is never saved.
 
 ## Requirements
 

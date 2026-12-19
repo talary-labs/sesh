@@ -1,7 +1,9 @@
 # agent-opens-markdown Specification
 
 ## Purpose
-TBD - created by archiving change markdown-viewer. Update Purpose after archive.
+
+A Markdown file the agent or a tool in a sesh opens becomes a Markdown tab of that sesh: how the agent asks for it,
+the setting that decides whether it opens, asks first or opens outside sesh, and what happens during Do not disturb.
 
 ## Requirements
 

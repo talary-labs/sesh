@@ -1,4 +1,5 @@
 import { expect, launchSesh, test, type SeshApp } from './harness'
+import { dragOnto } from './split-helpers'
 
 /** The places from the top, each as its panels and its chosen panel, such as "pinned folders/folders". */
 function places(sesh: SeshApp): Promise<string[]> {
@@ -29,7 +30,10 @@ const STACKED = ['active/active', 'pinned/pinned', 'folders/folders']
 test('panels are stacked out of the box, and the bars between them share the height', async ({ dirs }) => {
   const first = await launchSesh(dirs)
   await expect.poll(() => places(first)).toEqual(STACKED)
-  await expect(title(first, 'Active')).toHaveAttribute('title', /Drag to make a tab or move this panel, right-click/)
+  await expect(title(first, 'Active')).toHaveAttribute(
+    'title',
+    /Drag to make a tab or move this panel, or onto a tab to put it before or after that tab; right-click/,
+  )
   expect(await height(first, 'folders')).toBeGreaterThan(await height(first, 'pinned'))
 
   // The keyboard: the bar between Active and Pinned gives Active more height and Pinned less.
@@ -114,21 +118,79 @@ test('dragging a title onto a panel makes a tab, and a tab to an edge stacks it 
   await expect.poll(() => places(sesh)).toEqual(['pinned/pinned', 'active/active', 'folders/folders'])
 })
 
+test('a tab is dragged before or after another tab, a line marks the place, and the menu moves it left and right', async ({
+  sesh,
+}) => {
+  const tab = (name: string) => title(sesh, name)
+  const marked = sesh.list().locator('[role="tab"][data-insert]')
+  // A wider list, so the three titles show in full.
+  const edge = sesh.page.getByRole('separator', { name: 'Resize the session list' })
+  await edge.focus()
+  for (let step = 0; step < 7; step++) await edge.press('ArrowRight')
+  await expect.poll(async () => (await sesh.list().boundingBox())?.width ?? 0).toBeGreaterThan(400)
+  await sesh.pickFromMenu(tab('Pinned'), 'Make a tab with the panel above')
+  await sesh.pickFromMenu(tab('Conversations'), 'Make a tab with the panel above')
+  await expect.poll(() => places(sesh)).toEqual(['active pinned folders/folders'])
+
+  // Held over the left half of a tab, a line shows at its left; the drop puts the tab there and the chosen tab stays.
+  await dragOnto(sesh, tab('Conversations'), tab('Pinned'), false, { x: 0.2, y: 0.5 })
+  await expect(tab('Pinned')).toHaveAttribute('data-insert', 'before')
+  await expect(sesh.list().locator('[data-zone]')).toHaveCount(0)
+  await sesh.page.screenshot({ path: test.info().outputPath('list-panel-tab-order.png') })
+  await sesh.page.mouse.up()
+  await expect.poll(() => places(sesh)).toEqual(['active folders pinned/folders'])
+  await expect(marked).toHaveCount(0)
+
+  // The right half puts it after.
+  await dragOnto(sesh, tab('Active'), tab('Conversations'), false, { x: 0.8, y: 0.5 })
+  await expect(tab('Conversations')).toHaveAttribute('data-insert', 'after')
+  await sesh.page.mouse.up()
+  await expect.poll(() => places(sesh)).toEqual(['folders active pinned/folders'])
+
+  // A drop that would change nothing shows no line and does nothing.
+  await dragOnto(sesh, tab('Active'), tab('Pinned'), false, { x: 0.2, y: 0.5 })
+  await expect(marked).toHaveCount(0)
+  await sesh.page.mouse.up()
+  await expect.poll(() => places(sesh)).toEqual(['folders active pinned/folders'])
+
+  // Without a mouse: the menu key on a tab, then Move right; it is off at the end and says why.
+  await tab('Active').focus()
+  await sesh.page.keyboard.press('Shift+F10')
+  const menu = sesh.page.getByRole('menu')
+  await menu.getByRole('menuitem', { name: 'Move right', exact: true }).press('Enter')
+  await expect.poll(() => places(sesh)).toEqual(['folders pinned active/folders'])
+  await tab('Active').click({ button: 'right' })
+  const right = menu.getByRole('menuitem', { name: 'Move right', exact: true })
+  await expect(right).toHaveAttribute('aria-disabled', 'true')
+  await expect(right).toHaveAttribute('title', 'This tab is the last of its tabs already')
+  await expect(menu.getByRole('menuitem', { name: 'Move left', exact: true })).toHaveAttribute('aria-disabled', 'false')
+  await sesh.page.keyboard.press('Escape')
+
+  // A panel from another place joins at the tab it is dropped on, and is chosen.
+  await sesh.pickFromMenu(tab('Pinned'), 'Move out of the tabs')
+  await expect.poll(() => places(sesh)).toEqual(['folders active/folders', 'pinned/pinned'])
+  await dragOnto(sesh, tab('Pinned'), tab('Active'), true, { x: 0.2, y: 0.5 })
+  await expect.poll(() => places(sesh)).toEqual(['folders pinned active/pinned'])
+})
+
 test('tabs and the chosen tab are kept after a restart, and hiding the list shows Active alone', async ({ dirs }) => {
   const first = await launchSesh(dirs)
   await first.pickFromMenu(title(first, 'Active'), 'Make a tab with the panel below')
   await first.pickFromMenu(title(first, 'Conversations'), 'Make a tab with the panel above')
   await expect.poll(() => places(first)).toEqual(['pinned active folders/folders'])
+  // An order of the tabs made afterwards is kept too.
+  await first.pickFromMenu(title(first, 'Conversations'), 'Move left')
+  await expect.poll(() => places(first)).toEqual(['pinned folders active/folders'])
   await first.list().getByRole('tab', { name: 'Pinned' }).click()
 
   const sesh = await first.restart()
-  await expect.poll(() => places(sesh)).toEqual(['pinned active folders/pinned'])
+  await expect.poll(() => places(sesh)).toEqual(['pinned folders active/pinned'])
 
   // The search box sits above the panels: the shortcut leaves the chosen tab, and each tab counts its matches.
   await sesh.page.keyboard.press('Control+Shift+F')
   await expect(sesh.search()).toBeFocused()
   await sesh.page.keyboard.type('refund')
-  await expect.poll(() => places(sesh)).toEqual(['pinned active folders/pinned'])
+  await expect.poll(() => places(sesh)).toEqual(['pinned folders active/pinned'])
   for (const name of ['Pinned', 'Active', 'Conversations']) {
     await expect(sesh.list().getByRole('tab', { name: new RegExp(`^${name}`) })).toContainText('0')
   }
@@ -146,5 +208,5 @@ test('tabs and the chosen tab are kept after a restart, and hiding the list show
     .click()
   await expect.poll(() => places(sesh)).toEqual(['active/active'])
   await sesh.list().getByRole('button', { name: 'Show list', exact: true }).click()
-  await expect.poll(() => places(sesh)).toEqual(['pinned active folders/active'])
+  await expect.poll(() => places(sesh)).toEqual(['pinned folders active/active'])
 })

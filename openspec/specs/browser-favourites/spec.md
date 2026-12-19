@@ -1,7 +1,9 @@
 # browser-favourites Specification
 
 ## Purpose
-TBD - created by archiving change bookmarks. Update Purpose after archive.
+
+The favourites of the browser sesh opens pages in, listed beside the owner's bookmarks in the search box and never
+changed by sesh. The owner can copy one into their bookmarks, and the agent can list them.
 
 ## Requirements
 

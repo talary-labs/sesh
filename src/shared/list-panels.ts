@@ -23,6 +23,9 @@ export interface SavedPanelPlace {
 /** Where a panel lands when stacked next to a place. */
 export type StackSide = 'above' | 'below'
 
+/** Where a panel lands among the tabs of a place, next to one of its tabs. */
+export type TabSide = 'before' | 'after'
+
 /** Shares out of the box, used again for a panel whose saved share is unusable. */
 const DEFAULT_SIZES: Record<PanelId, number> = { active: 0.25, pinned: 0.25, folders: 0.5 }
 
@@ -116,6 +119,36 @@ export function joinPanel(places: readonly PanelPlace[], id: PanelId, target: Pa
   const place = rest[at] as PanelPlace
   rest[at] = { panels: [...place.panels, id], shown: id, size: place.size + size }
   return rest
+}
+
+/**
+ * Makes `id` a tab just before or after the tab `target`. Within one group only the order changes and the chosen tab
+ * stays; a panel that comes from elsewhere is chosen, and brings its share as in `joinPanel`.
+ */
+export function placeTab(places: readonly PanelPlace[], id: PanelId, target: PanelId, side: TabSide): PanelPlace[] {
+  if (id === target) return clonePanels(places)
+  const sameGroup = placeOf(places, id) === placeOf(places, target)
+  const { rest, size } = takeOut(places, id)
+  const at = placeOf(rest, target)
+  const place = rest[at]
+  if (!place) return clonePanels(places)
+  const panels = [...place.panels]
+  panels.splice(panels.indexOf(target) + (side === 'after' ? 1 : 0), 0, id)
+  const shown = sameGroup ? (places[placeOf(places, id)] as PanelPlace).shown : id
+  rest[at] = { panels, shown, size: place.size + size }
+  return rest
+}
+
+/** Swaps the tab `id` with the tab at its left (-1) or right (1) in its group; the chosen tab stays. */
+export function moveTab(places: readonly PanelPlace[], id: PanelId, step: -1 | 1): PanelPlace[] {
+  const moved = clonePanels(places)
+  const place = moved[placeOf(moved, id)]
+  if (!place) return moved
+  const from = place.panels.indexOf(id)
+  const to = from + step
+  if (to < 0 || to >= place.panels.length) return moved
+  ;[place.panels[from], place.panels[to]] = [place.panels[to] as PanelId, place.panels[from] as PanelId]
+  return moved
 }
 
 /**

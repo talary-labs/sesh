@@ -71,6 +71,30 @@
   padding-left: 10px;
 }
 
+/* Where a dragged panel will land among the tabs: a line at the tab's left or right edge. */
+.tab[data-insert] {
+  position: relative;
+}
+
+.tab[data-insert]::before {
+  position: absolute;
+  top: 3px;
+  bottom: 1px;
+  width: 3px;
+  border-radius: 2px;
+  background: var(--accent);
+  content: '';
+  pointer-events: none;
+}
+
+.tab[data-insert='before']::before {
+  left: 0;
+}
+
+.tab[data-insert='after']::before {
+  right: 0;
+}
+
 .tab:hover {
   color: var(--text);
 }

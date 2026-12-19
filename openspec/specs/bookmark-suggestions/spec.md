@@ -1,7 +1,9 @@
 # bookmark-suggestions Specification
 
 ## Purpose
-TBD - created by archiving change bookmark-suggestions. Update Purpose after archive.
+
+When pages of the same shape are opened again and again, sesh offers to save that shape as a bookmark with blanks. The
+owner decides on each offer and can turn the offers off. The agent never sees or accepts one.
 
 ## Requirements
 

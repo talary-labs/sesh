@@ -1,6 +1,17 @@
 {
   "releases": [
     {
+      "version": "1.0.46",
+      "features": [
+        {
+          "type": "Improvement",
+          "title": "Put the list's tabs in order",
+          "file": "list-panel-tab-order.md",
+          "summary": "drag a tab of the list's panels before or after another tab, or use Move left and Move right."
+        }
+      ]
+    },
+    {
       "version": "1.0.44",
       "features": [
         {

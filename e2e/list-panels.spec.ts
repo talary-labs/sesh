@@ -122,7 +122,8 @@ test('dragging a title onto a panel makes a tab, and a tab to an edge stacks it 
   await expect.poll(() => places(sesh)).toEqual(['pinned active/active', 'folders/folders'])
   const bar = sesh.list().getByRole('separator', { name: 'Resize Pinned and Active and Conversations' })
   await bar.focus()
-  for (let step = 0; step < 21; step++) await bar.press('ArrowUp')
+  // The list's height differs from screen to screen, so the bar moves until the group is short, 16 px a key.
+  for (let step = 0; step < 60 && (await height(sesh, 'pinned active')) >= 110; step++) await bar.press('ArrowUp')
   await expect.poll(() => height(sesh, 'pinned active')).toBeLessThan(110)
   await dragOnto(sesh, title(sesh, 'Conversations'), title(sesh, 'Active'), false, { x: 0.5, y: 0.03 })
   await expect(place(sesh, 'pinned active').locator('[data-zone="above"]')).toHaveText('Stack above')
